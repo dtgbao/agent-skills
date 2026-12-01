@@ -40,6 +40,19 @@ flowchart LR
         SWiki["llm-wiki (self-contained)"]
     end
 
+    subgraph SDD["plugins/sdd/skills/"]
+        SNew["spec-new"]
+        SAnalyze["spec-analyze"]
+        SSync["spec-sync"]
+        SRun["spec-run"]
+        SShared["shared/ + agents/ (plugin root)"]
+
+        SNew --> SShared
+        SAnalyze --> SShared
+        SSync --> SShared
+        SRun --> SShared
+    end
+
     SDesign -. "bundled variant" .-> FDesign
     SUI -. "bundled variant" .-> FUI
     SReact -. "architecture subset; tests split out" .-> FReact

@@ -1,0 +1,13 @@
+{
+	"$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+	"name": "sdd",
+	"displayName": "Spec-Driven Development",
+	"version": "1.0.0",
+	"description": "Spec-driven development: requirements or bugfix, then design, then tasks. Approval gates, requirements analysis, spec sync, wave execution, and property-based tests.",
+	"author": {
+		"name": "Bao Dang",
+		"url": "https://github.com/dtgbao"
+	},
+	"repository": "https://github.com/dtgbao/agent-skills",
+	"keywords": ["spec-driven", "requirements", "EARS", "design", "tasks", "property-based-testing", "subagents"]
+}

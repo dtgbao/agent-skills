@@ -19,6 +19,12 @@
 			"description": "Extract knowledge from any source into a persistent, interlinked Markdown wiki in a Git repository.",
 			"version": "1.1.1",
 			"source": "./plugins/llm-wiki"
+		},
+		{
+			"name": "sdd",
+			"description": "Spec-driven development: requirements or bugfix, then design, then tasks. Approval gates, requirements analysis, spec sync, wave execution, and property-based tests.",
+			"version": "1.0.0",
+			"source": "./plugins/sdd"
 		}
 	]
 }

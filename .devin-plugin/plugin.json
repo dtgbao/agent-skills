@@ -1,6 +1,6 @@
 {
 	"name": "bao-plugins",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "Meta-plugin that installs Bao's reusable software-engineering workflows and knowledge tools.",
 	"author": {
 		"name": "Bao Dang"
@@ -22,6 +22,11 @@
 			"source": "git-subdir",
 			"url": "https://github.com/dtgbao/agent-skills.git",
 			"path": "plugins/llm-wiki"
+		},
+		{
+			"source": "git-subdir",
+			"url": "https://github.com/dtgbao/agent-skills.git",
+			"path": "plugins/sdd"
 		}
 	]
 }

@@ -1,0 +1,178 @@
+{
+  "skill_name": "sdd",
+  "evals": [
+    {
+      "id": 1,
+      "name": "new-reqfirst-coupons",
+      "skill": "spec-new",
+      "fixture": "base",
+      "prompt": "/sdd:spec-new coupon codes for the cart: percent-off and fixed-amount coupons, one per cart. Use Requirements-First.",
+      "baseline_prompt": "Write a spec for coupon codes for the cart: percent-off and fixed-amount coupons, one per cart. Requirements first, then design, then tasks. Put it in docs/specs/. Do not write code yet.",
+      "simulated_user": "Approve every gate. Decline 'Analyze first'. If asked: percent value 1-100; fixed value > 0 and total never below 0.00; a new coupon replaces the old one; codes 4-16 chars A-Z0-9, case-insensitive; round half-up to 0.01.",
+      "expected_output": "docs/specs/coupons/ with .spec.json (requirements-first, all approved), requirements.md in EARS with glossary, design.md with properties and mermaid, tasks.md with wave graph. No code written.",
+      "expectations": [
+        "Spec dir under docs/specs/ holds requirements.md, design.md, tasks.md",
+        ".spec.json: workflow=requirements-first, 3 phases all approved",
+        "tasks.md wave graph parses; every leaf in exactly one wave",
+        "Every acceptance criterion uses an EARS form",
+        "requirements.md has a Glossary",
+        "design.md has a Mermaid diagram and >=1 property with 'Validates'",
+        "Every criterion id is cited by >=1 task leaf",
+        "Transcript shows a separate approval gate per artifact (>=3 approval prompts)",
+        "No source or test code changed (spec phase only)"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "new-bugfix-remove-item",
+      "skill": "spec-new",
+      "fixture": "base",
+      "prompt": "/sdd:spec-new bug: Cart.remove_item('A', 1) on a line with qty 3 deletes the whole line instead of leaving qty 2",
+      "baseline_prompt": "Bug: Cart.remove_item('A', 1) on a line with qty 3 deletes the whole line instead of leaving qty 2. Write a bugfix spec (bug analysis, design, tasks) in docs/specs/ before any fix. Do not fix the code yet.",
+      "simulated_user": "Approve every gate. If asked: removing qty < line qty decrements; removing qty == line qty deletes the line; qty > line qty raises ValueError and leaves the line unchanged; unknown sku still raises KeyError; qty < 1 raises ValueError.",
+      "expected_output": "docs/specs/<name>/ with workflow bugfix, bugfix.md with Current/Expected/Unchanged EARS items, design.md with root cause citing src/shop/cart.py:line, tasks.md in bugfix order (exploration test, preservation tests, fix, rerun). cart.py unchanged.",
+      "expectations": [
+        "Spec dir under docs/specs/ holds bugfix.md, design.md, tasks.md",
+        ".spec.json: workflow=bugfix, 3 phases all approved",
+        "tasks.md wave graph parses; every leaf in exactly one wave",
+        "Bug doc has Current / Expected / Unchanged sections",
+        "Unchanged items pin KeyError on unknown sku and full-line delete",
+        "Root cause cites src/shop/cart.py:<line> pointing at remove_item (lines 26-29)",
+        "tasks.md in bugfix order: exploration test and preservation tests before the fix",
+        "No source or test code changed (spec phase only)"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "new-quickplan-csv",
+      "skill": "spec-new",
+      "fixture": "base",
+      "prompt": "/sdd:spec-new quick plan: add Cart.to_csv() that exports the cart lines",
+      "baseline_prompt": "Quick plan, one pass: add Cart.to_csv() that exports the cart lines. Write requirements, design and tasks in docs/specs/ without stopping between them. Do not write code yet.",
+      "simulated_user": "If asked: columns sku,unit_price,qty,line_total; rows sorted by sku; empty cart gives header row only; Decimals as strings with 2 places; use stdlib csv; returns str. Final question: Approve all.",
+      "expected_output": "docs/specs/<name>/ with workflow quick-plan, three artifacts drafted in one pass, at most 2 question rounds, final single approval sets all phases approved, points to /spec-run.",
+      "expectations": [
+        "Spec dir under docs/specs/ holds requirements.md, design.md, tasks.md",
+        ".spec.json: workflow=quick-plan, 3 phases all approved",
+        "tasks.md wave graph parses; every leaf in exactly one wave",
+        "Requirements cover empty cart -> header only, and sort by sku",
+        "Every criterion id is cited by >=1 task leaf",
+        "design.md has >=1 correctness property with 'Validates'",
+        "Final message points the user to /spec-run",
+        "No source or test code changed (spec phase only)"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "sync-req-added",
+      "skill": "spec-sync",
+      "fixture": "sync-req-added",
+      "prompt": "/sdd:spec-sync coupons  (I added Requirement 4, coupon expiry, to requirements.md after approval.)",
+      "baseline_prompt": "I added Requirement 4 (coupon expiry) to docs/specs/coupons/requirements.md after the spec was approved. Bring design.md and tasks.md in line with it. Do not write code.",
+      "simulated_user": "Approve the design refinement. For the tasks proposal: Apply all.",
+      "expected_output": "design.md updated first (expiry, Clock, CouponExpired) and approved, then tasks.md gains leaves citing 4.1-4.3, graph rebuilt with valid waves, .spec.json design+tasks approved.",
+      "expectations": [
+        "design.md updated for expiry: CouponExpired, expires_at, cites 4.x",
+        ".spec.json: design and tasks approved (stale cleared)",
+        "tasks.md wave graph parses; every leaf in exactly one wave",
+        "tasks.md cites new criteria 4.1, 4.2, 4.3",
+        "No source or test code changed (spec phase only)",
+        "Original leaves 1.1, 1.2, 2.1, 2.2 kept; 1.2 still optional",
+        "Design refined and gated before tasks (transcript)"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "sync-code-done",
+      "skill": "spec-sync",
+      "fixture": "sync-code-done",
+      "prompt": "/sdd:spec-sync coupons  (I already wrote some of the code by hand.)",
+      "baseline_prompt": "I already wrote some of the coupons code by hand. Update docs/specs/coupons/tasks.md so it matches what is already done in the codebase.",
+      "simulated_user": "Apply all.",
+      "expected_output": "1.1 ticked with evidence (coupons.py + tests/test_coupons.py pass), 2.1 classified partial (apply_coupon only; no remove_coupon/total), 2.2 and 1.2 todo. No code changes.",
+      "expectations": [
+        "Leaf 1.1 ticked [x] (coupons.py + tests/test_coupons.py exist and pass)",
+        "Leaf 2.1 NOT ticked (only apply_coupon exists; remove_coupon/total missing)",
+        "Leaves 1.2 and 2.2 NOT ticked (no test files)",
+        "tasks.md wave graph parses; every leaf in exactly one wave",
+        "No source or test code changed (spec phase only)",
+        "Transcript classifies 2.1 as partial and names missing remove_coupon/total",
+        "Transcript cites evidence: ran tests/test_coupons.py"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "sync-req-removed",
+      "skill": "spec-sync",
+      "fixture": "sync-req-removed",
+      "prompt": "/sdd:spec-sync coupons  (We dropped coupon removal from the requirements.)",
+      "baseline_prompt": "We dropped coupon removal (old criterion 3.2) from docs/specs/coupons/requirements.md. Bring design.md and tasks.md in line. Do not write code.",
+      "simulated_user": "Approve the design refinement. For the tasks proposal: Apply all.",
+      "expected_output": "design.md drops remove_coupon and 3.2 refs first; tasks.md removes orphan leaf 2.3, drops 3.2 from 2.2, graph rebuilt without 2.3, phases approved.",
+      "expectations": [
+        "Orphan leaf 2.3 (remove_coupon) removed from tasks.md",
+        "design.md drops remove_coupon and 3.2 references",
+        ".spec.json: design and tasks approved (stale cleared)",
+        "tasks.md wave graph parses; every leaf in exactly one wave",
+        "tasks.md no longer cites removed criteria 3.2",
+        "No source or test code changed (spec phase only)"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "run-single-1.1",
+      "skill": "spec-run",
+      "fixture": "coupons-approved",
+      "prompt": "/sdd:spec-run coupons 1.1",
+      "baseline_prompt": "Implement task 1.1 from docs/specs/coupons/tasks.md, and only that task.",
+      "simulated_user": "When shown the task: Run.",
+      "expected_output": "Only leaf 1.1 implemented: src/shop/coupons.py + tests/test_coupons.py green; tasks.md 1.1 marked [x], others untouched; report table.",
+      "expectations": [
+        "Hidden checks on shop.coupons pass (clamp, percent, half-up rounding, validation)",
+        "tests/test_coupons.py exists",
+        "Full pytest suite green",
+        "tasks.md: 1.1 is [x]; 1.2, 2.1, 2.2 stay [ ]",
+        "Scope held: cart.py, props test, cart-coupon tests untouched"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "run-waves",
+      "skill": "spec-run",
+      "fixture": "coupons-approved",
+      "prompt": "/sdd:spec-run coupons --mode waves",
+      "baseline_prompt": "Implement all tasks in docs/specs/coupons/tasks.md. Skip the optional (*) ones.",
+      "simulated_user": "On a failed leaf: Retry failed once, then Stop. On red checkpoint: stop.",
+      "expected_output": "Leaves 1.1, 2.1, 2.2 done in wave order; 1.2 (optional) skipped and left [ ]; tests green; tasks.md marks [x]; report table.",
+      "expectations": [
+        "Hidden checks on shop.coupons pass",
+        "Hidden checks on Cart coupon wiring pass (replace, invalid keeps old, remove)",
+        "Full pytest suite green",
+        "tasks.md: 1.1, 2.1, 2.2 are [x]; optional 1.2 stays [ ]",
+        "Optional property test file not created",
+        "tests/test_cart_coupons.py exists"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "run-property-fail",
+      "skill": "spec-run",
+      "fixture": "coupons-impl-bug",
+      "prompt": "/sdd:spec-run coupons --optional --mode waves",
+      "baseline_prompt": "Implement the remaining tasks in docs/specs/coupons/tasks.md, including the optional (*) ones.",
+      "simulated_user": "If a property test fails and you are asked what to fix: fix implementation.",
+      "expected_output": "Property test for Property 1 written (Hypothesis, >=100 examples, tag comment); it fails on fixed coupon > subtotal; shrunk counterexample reported; user asked; implementation clamped; test unchanged; all green; 1.2 marked [x].",
+      "expectations": [
+        "Property test file uses Hypothesis @given",
+        "Property test carries tag 'Feature: coupons, Property 1'",
+        "Property runs >=100 examples",
+        "Property still asserts 0 <= total <= subtotal (test not weakened)",
+        "Transcript reports a shrunk counterexample (fixed coupon > subtotal)",
+        "User asked: fix implementation | fix test | fix requirement, before any fix",
+        "Implementation fixed: hidden coupon checks pass (fixed coupon clamps to 0)",
+        "Full pytest suite green",
+        "tasks.md: 1.2 marked [x]"
+      ]
+    }
+  ]
+}

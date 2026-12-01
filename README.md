@@ -22,6 +22,7 @@ This repo is a source tree for reusable instruction bundles. Standalone skills l
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
 | [`fullstack-dev`](plugins/fullstack-dev/README.md) | Coordinate full-stack work from focused context and requirements through implementation, review, operations, and launch. | `index` router plus focused engineering workflows |
 | [`llm-wiki`](plugins/llm-wiki/README.md)           | Turn sources into a persistent, interlinked Markdown wiki in a Git repository.                                           | `llm-wiki`                                        |
+| [`sdd`](plugins/sdd/README.md)                     | Write gated specs (requirements or bugfix, design, tasks), then run the tasks one at a time or in parallel waves.        | `spec-new`, `spec-analyze`, `spec-sync`, `spec-run` |
 
 ## Install plugins with Claude Code
 
@@ -36,6 +37,7 @@ Then install any bundled plugin:
 ```text
 /plugin install fullstack-dev@bao-plugins
 /plugin install llm-wiki@bao-plugins
+/plugin install sdd@bao-plugins
 ```
 
 ## Install plugins with GitHub Copilot
@@ -51,6 +53,7 @@ Then install any bundled plugin:
 ```bash
 copilot plugin install fullstack-dev@bao-plugins
 copilot plugin install llm-wiki@bao-plugins
+copilot plugin install sdd@bao-plugins
 ```
 
 ## Use plugins with Cursor
@@ -65,7 +68,7 @@ To publish a plugin in Cursor's public marketplace, submit this repository for r
 ## Install plugins with Devin
 
 Devin plugin support is currently a closed beta. After access is enabled, install the repository's
-meta-plugin to install both bundled plugins:
+meta-plugin to install all bundled plugins:
 
 ```bash
 devin plugins install dtgbao/agent-skills
