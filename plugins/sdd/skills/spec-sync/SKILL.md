@@ -8,11 +8,12 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion
 ---
 
 Harness rules: `<root>/shared/harness.md`. `<root>` = two levels above this file's directory. Read the rules first.
-Path of this file unknown → find `<root>`: the directory that holds `skills/spec-sync/SKILL.md` and `shared/harness.md`. Devin: `devin plugins info sdd`, line `source:`. Else search plugin caches (`~/.claude/plugins`, `~/.local/share/devin`, `~/.copilot/installed-plugins`, `~/.codex`, `~/.cursor`).
+Path of this file unknown → find `<root>`: the directory that holds `skills/spec-sync/SKILL.md` and `shared/harness.md`.
 
 Spec: $ARGUMENTS. No name → list `docs/specs/*`, ask which.
 
 Flow: upstream artifact leads, downstream follows.
+
 - Requirements-First, Quick Plan: requirements → design → tasks
 - Design-First: design → requirements → tasks
 - Bugfix: bugfix → design → tasks

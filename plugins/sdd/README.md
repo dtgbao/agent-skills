@@ -1,7 +1,5 @@
 # Spec-Driven Development (`sdd`)
 
-Spec-driven development for Claude Code, Codex, Copilot, Cursor, and Devin.
-
 ```
 requirements.md | bugfix.md  →  design.md  →  tasks.md  →  run
 ```
@@ -19,20 +17,20 @@ Cursor, Codex, and Devin: see the root [README](../../README.md).
 
 ## Skills
 
-| Skill | Arguments | Does |
-|---|---|---|
-| `spec-new` | `[idea]` | Pick workflow (Requirements-First, Design-First, Bugfix, Quick Plan), draft artifacts, gate each |
-| `spec-analyze` | `<name>` | Cross-requirement review: conflicts, ambiguity, missing edge/failure cases |
-| `spec-sync` | `<name>` | Align `tasks.md` with edited upstream artifacts + code already written |
-| `spec-run` | `<name> [task-id] [--mode single\|waves] [--optional]` | Run tasks: one at a time, or parallel waves via subagents |
+| Skill          | Arguments                                              | Does                                                                                             |
+| -------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `spec-new`     | `[idea]`                                               | Pick workflow (Requirements-First, Design-First, Bugfix, Quick Plan), draft artifacts, gate each |
+| `spec-analyze` | `<name>`                                               | Cross-requirement review: conflicts, ambiguity, missing edge/failure cases                       |
+| `spec-sync`    | `<name>`                                               | Align `tasks.md` with edited upstream artifacts + code already written                           |
+| `spec-run`     | `<name> [task-id] [--mode single\|waves] [--optional]` | Run tasks: one at a time, or parallel waves via subagents                                        |
 
 All four skills are user-invoked only. Invoke them per harness:
 
-| Harness | Example |
-|---|---|
+| Harness            | Example                      |
+| ------------------ | ---------------------------- |
 | Claude Code, Devin | `/sdd:spec-new coupon codes` |
-| Copilot, Cursor | `/spec-new coupon codes` |
-| Codex | `$spec-new coupon codes` |
+| Copilot, Cursor    | `/spec-new coupon codes`     |
+| Codex              | `$spec-new coupon codes`     |
 
 ## Layout
 
@@ -53,13 +51,13 @@ evals/                                        eval prompts, fixtures, grader
 
 ## Portability
 
-| Concern | Rule |
-|---|---|
-| File paths | `<root>` = two levels above each `SKILL.md`. No `${CLAUDE_PLUGIN_ROOT}`: only Claude Code substitutes it in skill text. |
-| Subagents | Named agent (Claude Code, Devin) → general subagent with the agent file as prompt (Codex, Copilot, Cursor) → inline. |
-| Questions | Structured question tool when present, else a plain-text question. |
-| Arguments | `$ARGUMENTS` when the harness substitutes it, else the text typed with the command. |
-| User-only invocation | `disable-model-invocation` (Claude Code, Cursor, Copilot), `triggers: [user]` (Devin), `agents/openai.yaml` (Codex). |
+| Concern              | Rule                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| File paths           | `<root>` = two levels above each `SKILL.md`. No `${CLAUDE_PLUGIN_ROOT}`: only Claude Code substitutes it in skill text. |
+| Subagents            | Named agent (Claude Code, Devin) → general subagent with the agent file as prompt (Codex, Copilot, Cursor) → inline.    |
+| Questions            | Structured question tool when present, else a plain-text question.                                                      |
+| Arguments            | `$ARGUMENTS` when the harness substitutes it, else the text typed with the command.                                     |
+| User-only invocation | `disable-model-invocation` (Claude Code, Cursor, Copilot), `triggers: [user]` (Devin), `agents/openai.yaml` (Codex).    |
 
 > **Known issue (Copilot CLI 1.0.109):** `disable-model-invocation: true` hides the skill completely, also from `/spec-new`. See [github/copilot-cli#4438](https://github.com/github/copilot-cli/issues/4438). The skills stay user-only. Copilot cannot run them until upstream fixes this.
 
