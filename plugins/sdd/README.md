@@ -1,7 +1,8 @@
-# Spec-Driven Development (`sdd`)
+# Spec-Driven Development
 
 ```
-requirements.md | bugfix.md  →  design.md  →  tasks.md  →  run
+feature:  brief.md → requirements.md → design.md → tasks.md → run   (Design-First swaps requirements and design)
+bugfix:   bugfix.md → design.md → tasks.md → run
 ```
 
 Specs live in `docs/specs/<name>/`. Commit them with code.
@@ -17,12 +18,12 @@ Cursor, Codex, and Devin: see the root [README](../../README.md).
 
 ## Skills
 
-| Skill          | Arguments                                              | Does                                                                                             |
-| -------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `spec-new`     | `[idea]`                                               | Pick workflow (Requirements-First, Design-First, Bugfix, Quick Plan), draft artifacts, gate each |
-| `spec-analyze` | `<name>`                                               | Cross-requirement review: conflicts, ambiguity, missing edge/failure cases                       |
-| `spec-sync`    | `<name>`                                               | Align `tasks.md` with edited upstream artifacts + code already written                           |
-| `spec-run`     | `<name> [task-id] [--mode single\|waves] [--optional]` | Run tasks: one at a time, or parallel waves via subagents                                        |
+| Skill          | Arguments                                              | Does                                                                                                                   |
+| -------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `spec-new`     | `[idea]`                                               | Pick workflow (Requirements-First, Design-First, Bugfix, Quick Plan), interview to a brief, draft artifacts, gate each |
+| `spec-analyze` | `<name>`                                               | Cross-requirement review: conflicts, ambiguity, missing edge/failure cases, scope vs. brief                            |
+| `spec-sync`    | `<name>`                                               | Align `tasks.md` with edited upstream artifacts + code already written                                                 |
+| `spec-run`     | `<name> [task-id] [--mode single\|waves] [--optional]` | Run tasks: one at a time, or parallel waves via subagents; run each slice's Verify command                             |
 
 All four skills are user-invoked only. Invoke them per harness:
 
@@ -44,6 +45,7 @@ agents/spec-task-runner.md                    one task per dispatch
 agents/spec-analyst.md                        read-only requirements review
 shared/                                       plain files, any skill points at them
   harness.md                                  root path, input, ask, dispatch rules
+  discovery.md                                interview + directions → brief.md (feature workflows)
   state.md  gate.md  ears.md  correctness.md
   workflows/  artifacts/
 evals/                                        eval prompts, fixtures, grader
@@ -67,6 +69,9 @@ evals/                                        eval prompts, fixtures, grader
 - Shared reference lives outside the skill system, so skills reach it without descriptions.
 - Each workflow file loads only on its branch.
 - Every step ends on a checkable Done-when line.
+- Discovery asks one question per call, each with a guess. It stops when the agent can predict the next three answers.
+- `brief.md` holds intent and a Not Doing list. Requirements and design check scope against it.
+- Tasks are vertical slices: tracer bullet first, then highest risk. Each slice runs end to end and ends on a Verify line.
 - Subagents see one task or one document. Later steps stay out of their view.
 
 ## Test locally
@@ -74,4 +79,10 @@ evals/                                        eval prompts, fixtures, grader
 ```bash
 claude plugin validate ./plugins/sdd
 claude --plugin-dir ./plugins/sdd
+```
+
+Evals: `evals/evals.json` holds prompts and scripted user answers. Run each eval on a copy of its fixture in `evals/iteration-<N>/eval-<id>-<name>/<config>/run-1/outputs/repo`, then grade:
+
+```bash
+plugins/sdd/evals/.venv/bin/python plugins/sdd/evals/grade.py plugins/sdd/evals/iteration-<N>
 ```

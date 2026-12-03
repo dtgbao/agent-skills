@@ -1,8 +1,8 @@
 {
 	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
 	"name": "sdd",
-	"version": "1.0.0",
-	"description": "Spec-driven development: requirements or bugfix, then design, then tasks. Approval gates, requirements analysis, spec sync, wave execution, and property-based tests.",
+	"version": "1.1.0",
+	"description": "Spec-driven development: intent brief, requirements or bugfix, design, then vertically sliced tasks. Approval gates, requirements analysis, spec sync, wave execution, and property-based tests.",
 	"author": {
 		"name": "Bao Dang",
 		"url": "https://github.com/dtgbao"
@@ -14,7 +14,7 @@
 			"interface": {
 				"displayName": "Spec-Driven Development",
 				"shortDescription": "Write gated specs, then run their tasks.",
-				"longDescription": "Draft requirements or a bug analysis in EARS, then a design with correctness properties, then a task graph. Gate each artifact, analyze requirements for gaps, sync tasks with edits and existing code, and run tasks one at a time or in parallel waves.",
+				"longDescription": "Interview to a shared brief, then draft requirements or a bug analysis in EARS, then a design with correctness properties, then a task graph of vertical slices. Gate each artifact, analyze requirements for gaps, sync tasks with edits and existing code, and run tasks one at a time or in parallel waves.",
 				"developerName": "dtgbao",
 				"category": "Productivity",
 				"capabilities": ["Interactive", "Read", "Write"],

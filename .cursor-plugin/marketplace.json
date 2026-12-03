@@ -22,8 +22,8 @@
 		},
 		{
 			"name": "sdd",
-			"description": "Spec-driven development: requirements or bugfix, then design, then tasks. Approval gates, requirements analysis, spec sync, wave execution, and property-based tests.",
-			"version": "1.0.0",
+			"description": "Spec-driven development: intent brief, requirements or bugfix, design, then vertically sliced tasks. Approval gates, requirements analysis, spec sync, wave execution, and property-based tests.",
+			"version": "1.1.0",
 			"source": "./plugins/sdd"
 		}
 	]

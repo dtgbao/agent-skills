@@ -18,11 +18,11 @@ This repo is a source tree for reusable instruction bundles. Standalone skills l
 
 ## Plugins
 
-| Plugin                                             | Purpose                                                                                                                  | Bundled skills                                    |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| [`fullstack-dev`](plugins/fullstack-dev/README.md) | Coordinate full-stack work from focused context and requirements through implementation, review, operations, and launch. | `index` router plus focused engineering workflows |
-| [`llm-wiki`](plugins/llm-wiki/README.md)           | Turn sources into a persistent, interlinked Markdown wiki in a Git repository.                                           | `llm-wiki`                                        |
-| [`sdd`](plugins/sdd/README.md)                     | Write gated specs (requirements or bugfix, design, tasks), then run the tasks one at a time or in parallel waves.        | `spec-new`, `spec-analyze`, `spec-sync`, `spec-run` |
+| Plugin                                             | Purpose                                                                                                                    | Bundled skills                                      |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| [`fullstack-dev`](plugins/fullstack-dev/README.md) | Coordinate full-stack work from focused context and requirements through implementation, review, operations, and launch.   | `index` router plus focused engineering workflows   |
+| [`llm-wiki`](plugins/llm-wiki/README.md)           | Turn sources into a persistent, interlinked Markdown wiki in a Git repository.                                             | `llm-wiki`                                          |
+| [`sdd`](plugins/sdd/README.md)                     | Interview to a brief, write gated specs (requirements or bugfix, design, sliced tasks), then run tasks singly or in waves. | `spec-new`, `spec-analyze`, `spec-sync`, `spec-run` |
 
 ## Install plugins with Claude Code
 

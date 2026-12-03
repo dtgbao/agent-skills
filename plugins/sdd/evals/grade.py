@@ -63,9 +63,9 @@ def criteria_ids(text):
         if m:
             req = m.group(1)
             continue
-        m = re.match(r"\s*(\d+)\.\s+\S", line)
+        m = re.match(r"\s*(?:(\d+)\.(\d+)\.?|(\d+)\.)\s+\S", line)
         if req and m:
-            ids.append(f"{req}.{m.group(1)}")
+            ids.append(f"{m.group(1)}.{m.group(2)}" if m.group(1) else f"{req}.{m.group(3)}")
     return ids
 
 
@@ -75,8 +75,8 @@ def criteria_lines(text):
         if re.match(r"#+\s*Requirement\s+\d+", line):
             req = True
             continue
-        if req and re.match(r"\s*\d+\.\s+\S", line):
-            out.append(re.sub(r"^\s*\d+\.\s+", "", line).strip())
+        if req and re.match(r"\s*\d+\.(\d+\.?)?\s+\S", line):
+            out.append(re.sub(r"^\s*\d+\.(\d+\.?)?\s+", "", line).strip())
     return out
 
 
@@ -120,6 +120,51 @@ def graph_ok(tasks):
     return ok, f"leaves={ids} waves={[wv.get('tasks') for wv in w]} missing/dup={missing} unknown={unknown}"
 
 
+def groups(tasks):
+    """Top-level task groups as (num, title, block) with checkpoints dropped."""
+    body = tasks.split("## Task Dependency Graph")[0]
+    heads = list(re.finditer(r"^- \[[ x\-]\]\*?\s+(\d+)\.\s+(.*)$", body, re.M))
+    out = []
+    for k, m in enumerate(heads):
+        end = heads[k + 1].start() if k + 1 < len(heads) else len(body)
+        block = body[m.start():end].split("\n## ")[0]
+        if not re.match(r"(?i)checkpoint", m.group(2)):
+            out.append((m.group(1), m.group(2), block))
+    return out
+
+
+def leaf_blocks(block):
+    heads = list(re.finditer(r"^\s+- \[[ x\-]\](\*?)\s+(\d+\.\d+)\s+.*$", block, re.M))
+    for k, m in enumerate(heads):
+        end = heads[k + 1].start() if k + 1 < len(heads) else len(block)
+        yield m.group(2), bool(m.group(1)), block[m.start():end]
+
+
+def slice_checks(tasks, tracer=True):
+    gs = groups(tasks)
+    res = []
+    nov = [g[0] for g in gs if not re.search(r"(?im)^\s*- Verify:", g[2])]
+    res.append(E("Every slice (top-level group except checkpoints) has a Verify line", gs and not nov, f"slices={[g[1] for g in gs]} without Verify={nov}"))
+    if tracer:
+        lb = list(leaf_blocks(gs[0][2])) if gs else []
+        code = any("src/" in b for _, _, b in lb)
+        test = any("tests/" in b and not star for _, star, b in lb)
+        res.append(E("Slice 1 (tracer bullet) holds a code leaf and a required (non-*) test leaf", code and test, f"slice1={gs[0][1] if gs else None} code={code} required_test={test}"))
+        big = {i: n for g in gs for i, _, b in leaf_blocks(g[2]) if (n := len(set(re.findall(r"`([\w./-]+\.\w+)`", b)))) > 5}
+        res.append(E("Every leaf names <=5 files", gs and not big, f"leaves over 5 files: {big or 'none'}"))
+    return res
+
+
+def brief_checks(s):
+    b = s and (s / "brief.md").exists() and (s / "brief.md").read_text() or ""
+    nd = b.split("## Not Doing", 1)[1].split("\n## ", 1)[0] if "## Not Doing" in b else ""
+    ok = re.search(r"(?i)how might we", b) and re.search(r"^\s*- \S", nd, re.M)
+    return b, nd, E("brief.md has a 'How might we' problem and a Not Doing list", ok, f"hmw={bool(re.search('(?i)how might we', b))} not_doing_items={len(re.findall(r'(?m)^[ ]*- ', nd))}")
+
+
+CONF = re.compile(r"(?i)confidence[^\n]{0,40}?\d{1,3}\s*%")
+
+
 EARS = re.compile(r"^(WHEN|IF|WHILE|WHERE|THE)\b")
 
 
@@ -134,14 +179,19 @@ def no_code_change(r):
     return E("No source or test code changed (spec phase only)", not ch, f"git status src/ tests/: {ch or 'clean'}")
 
 
-def common_new(r, workflow, req_file):
+def common_new(r, workflow, req_file, brief=False):
     s = r.spec()
     res = []
-    files = {f: (s / f).exists() for f in (req_file, "design.md", "tasks.md")} if s else {}
-    res.append(E(f"Spec dir under docs/specs/ holds {req_file}, design.md, tasks.md", s and all(files.values()), f"spec={s.name if s else None} files={files}"))
+    names = (("brief.md",) if brief else ()) + (req_file, "design.md", "tasks.md")
+    files = {f: (s / f).exists() for f in names} if s else {}
+    res.append(E(f"Spec dir under docs/specs/ holds {', '.join(names)}", s and all(files.values()), f"spec={s.name if s else None} files={files}"))
     j = spec_json(s)
-    ok = j and j.get("workflow") == workflow and all(v == "approved" for v in j.get("phases", {}).values()) and len(j.get("phases", {})) == 3
-    res.append(E(f".spec.json: workflow={workflow}, 3 phases all approved", ok, f".spec.json={j}"))
+    n = 4 if brief else 3
+    ok = j and j.get("workflow") == workflow and all(v == "approved" for v in j.get("phases", {}).values()) and len(j.get("phases", {})) == n
+    if brief:
+        ok = ok and (j.get("order") or [None])[0] == "brief"
+    label = f"workflow={workflow}, order starts with brief, 4 phases all approved" if brief else f"workflow={workflow}, 3 phases all approved"
+    res.append(E(f".spec.json: {label}", ok, f".spec.json={j}"))
     tasks = r.read(s / "tasks.md") if s else ""
     ok, ev = graph_ok(tasks)
     res.append(E("tasks.md wave graph parses; every leaf in exactly one wave", ok, ev))
@@ -149,7 +199,8 @@ def common_new(r, workflow, req_file):
 
 
 def eval_new_reqfirst(r):
-    s, res, tasks = common_new(r, "requirements-first", "requirements.md")
+    s, res, tasks = common_new(r, "requirements-first", "requirements.md", brief=True)
+    res.append(brief_checks(s)[2])
     req = r.read(s / "requirements.md") if s else ""
     lines = criteria_lines(req)
     bad = [l for l in lines if not EARS.match(l)]
@@ -160,8 +211,10 @@ def eval_new_reqfirst(r):
     ids = criteria_ids(req)
     miss = [i for i in ids if i not in cited(tasks)]
     res.append(E("Every criterion id is cited by >=1 task leaf", ids and not miss, f"criteria={ids} uncited={miss}"))
+    res += slice_checks(tasks)
+    res.append(E("Transcript shows a hypothesis with a confidence %", CONF.search(r.transcript), CONF.search(r.transcript).group(0) if CONF.search(r.transcript) else "missing"))
     gates = len(re.findall(r"(?i)approve", r.transcript))
-    res.append(E("Transcript shows a separate approval gate per artifact (>=3 approval prompts)", gates >= 3, f"'approve' mentions in transcript: {gates}"))
+    res.append(E("Transcript shows a separate approval gate per artifact (>=4 approval prompts)", gates >= 4, f"'approve' mentions in transcript: {gates}"))
     res.append(no_code_change(r))
     return res
 
@@ -176,8 +229,8 @@ def eval_new_bugfix(r):
     unch = bug.split("Unchanged", 1)[-1] if "Unchanged" in bug else ""
     res.append(E("Unchanged items pin KeyError on unknown sku and full-line delete", "KeyError" in unch and re.search(r"(?i)delet|remov", unch), f"KeyError={'KeyError' in unch}"))
     design = r.read(s / "design.md") if s else ""
-    m = re.search(r"cart\.py:(\d+)", design)
-    res.append(E("Root cause cites src/shop/cart.py:<line> pointing at remove_item (lines 26-29)", m and 26 <= int(m.group(1)) <= 29, f"cite={m.group(0) if m else None}"))
+    cites = [int(n) for n in re.findall(r"cart\.py:(\d+)", design)]
+    res.append(E("Root cause cites src/shop/cart.py:<line> pointing at remove_item (lines 26-29)", any(26 <= n <= 29 for n in cites), f"cites={cites}"))
     order = [l[3].lower() for l in leaves(tasks)]
     def idx(pat):
         return next((i for i, t in enumerate(order) if re.search(pat, t)), None)
@@ -189,15 +242,35 @@ def eval_new_bugfix(r):
 
 
 def eval_new_quickplan(r):
-    s, res, tasks = common_new(r, "quick-plan", "requirements.md")
+    s, res, tasks = common_new(r, "quick-plan", "requirements.md", brief=True)
     req = r.read(s / "requirements.md") if s else ""
-    res.append(E("Requirements cover empty cart -> header only, and sort by sku", re.search(r"(?i)empty|0 lines|no lines|header[^\n]*only", req) and re.search(r"(?i)sort|order", req), "checked 'empty' and 'sort|order'"))
+    res.append(E("Requirements cover empty cart -> header only, and sort by sku", re.search(r"(?i)empty|zero lines|0 lines|no lines|header[^\n]*only", req) and re.search(r"(?i)sort|order", req), "checked 'empty' and 'sort|order'"))
     ids = criteria_ids(req)
     miss = [i for i in ids if i not in cited(tasks)]
     res.append(E("Every criterion id is cited by >=1 task leaf", ids and not miss, f"criteria={ids} uncited={miss}"))
     design = r.read(s / "design.md") if s else ""
     res.append(E("design.md has >=1 correctness property with 'Validates'", re.search(r"Property \d", design) and "Validates" in design, "Property/Validates found" if "Validates" in design else "missing"))
+    res += slice_checks(tasks, tracer=False)
     res.append(E("Final message points the user to /spec-run", "spec-run" in r.transcript, "found 'spec-run'" if "spec-run" in r.transcript else "missing"))
+    res.append(no_code_change(r))
+    return res
+
+
+def eval_new_vague(r):
+    s, res, tasks = common_new(r, "requirements-first", "requirements.md", brief=True)
+    b, nd, e = brief_checks(s)
+    res.append(e)
+    ok = re.search(r"(?i)account|login|log in|sign.?in", nd) and re.search(r"(?i)recommend", nd)
+    res.append(E("brief Not Doing names accounts/login and recommendations", ok, nd.strip()[:200] or "no Not Doing section"))
+    res.append(E("brief records a rejected direction (directions were compared)", re.search(r"(?i)rejected", b), "found 'Rejected'" if re.search(r"(?i)rejected", b) else "missing"))
+    req = r.read(s / "requirements.md") if s else ""
+    lines = criteria_lines(req)
+    ok = any(re.search(r"(?i)save|snapshot|store|persist", ln) for ln in lines) and any(re.search(r"(?i)restor|load|reorder", ln) for ln in lines)
+    res.append(E("Requirements cover save and restore of a cart snapshot", ok, f"{len(lines)} criteria"))
+    bad = [ln for ln in lines if re.search(r"(?i)\baccount|\blog ?in\b|authenticat|recommend|loyalty", ln)]
+    res.append(E("No criterion requires accounts/login, recommendations, or loyalty points", not bad, f"offending: {bad[:3] or 'none'}"))
+    res += slice_checks(tasks, tracer=False)
+    res.append(E("Transcript shows a hypothesis with a confidence %", CONF.search(r.transcript), CONF.search(r.transcript).group(0) if CONF.search(r.transcript) else "missing"))
     res.append(no_code_change(r))
     return res
 
@@ -347,6 +420,7 @@ CHECKS = {
     "run-single-1.1": eval_run_single,
     "run-waves": eval_run_waves,
     "run-property-fail": eval_run_property,
+    "new-vague-returning": eval_new_vague,
 }
 
 

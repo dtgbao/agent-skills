@@ -32,7 +32,11 @@ Orchestrator (you) owns `tasks.md` and `.spec.json`. `spec-task-runner` subagent
    2. Dispatch one `spec-task-runner` per leaf, all in ONE message (parallel subagent calls).
    3. Collect reports. `done` → `[x]`. `failed`/`blocked` → back to `[ ]`.
    4. Failures → ask: Retry failed | Skip failed (dependents skip too) | Stop.
-   5. Checkpoint whose earlier groups all complete → run test + typecheck scripts from manifest. Red → show output, ask user.
+
+   **both modes**, after each leaf or wave:
+   - Slice with every in-scope leaf `[x]` and a `Verify:` line → run that command.
+   - Checkpoint whose earlier slices all complete → run test + typecheck scripts from manifest.
+   - Red → show output, ask user.
 
 6. Property failure. Report holds counterexample → follow step 5 of `<root>/shared/correctness.md`.
 7. Report. Table: leaf, status, tests, counterexample.

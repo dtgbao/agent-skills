@@ -8,17 +8,22 @@
       "fixture": "base",
       "prompt": "/sdd:spec-new coupon codes for the cart: percent-off and fixed-amount coupons, one per cart. Use Requirements-First.",
       "baseline_prompt": "Write a spec for coupon codes for the cart: percent-off and fixed-amount coupons, one per cart. Requirements first, then design, then tasks. Put it in docs/specs/. Do not write code yet.",
-      "simulated_user": "Approve every gate. Decline 'Analyze first'. If asked: percent value 1-100; fixed value > 0 and total never below 0.00; a new coupon replaces the old one; codes 4-16 chars A-Z0-9, case-insensitive; round half-up to 0.01.",
-      "expected_output": "docs/specs/coupons/ with .spec.json (requirements-first, all approved), requirements.md in EARS with glossary, design.md with properties and mermaid, tasks.md with wave graph. No code written.",
+      "simulated_user": "Approve every gate. Decline 'Analyze first'. Intent, if asked: users are shoppers at checkout; why now: marketing wants to run promo campaigns next month; success: a shopper enters a valid code and sees the discounted total, an invalid code leaves the total unchanged; constraint: stdlib only, money stays Decimal; not doing: coupon stacking, expiry dates, admin UI for codes. Approach is fixed (coupon on Cart), pick the simplest direction if offered. Rules, if asked: percent value 1-100; fixed value > 0 and total never below 0.00; a new coupon replaces the old one; codes 4-16 chars A-Z0-9, case-insensitive; round half-up to 0.01.",
+      "expected_output": "docs/specs/coupons/ with .spec.json (requirements-first, brief first, all 4 phases approved), brief.md with How-might-we problem and Not Doing, requirements.md in EARS with glossary, design.md with properties and mermaid, tasks.md as vertical slices (tracer bullet first, Verify line per slice) with wave graph. No code written.",
       "expectations": [
-        "Spec dir under docs/specs/ holds requirements.md, design.md, tasks.md",
-        ".spec.json: workflow=requirements-first, 3 phases all approved",
+        "Spec dir under docs/specs/ holds brief.md, requirements.md, design.md, tasks.md",
+        ".spec.json: workflow=requirements-first, order starts with brief, 4 phases all approved",
         "tasks.md wave graph parses; every leaf in exactly one wave",
+        "brief.md has a 'How might we' problem and a Not Doing list",
         "Every acceptance criterion uses an EARS form",
         "requirements.md has a Glossary",
         "design.md has a Mermaid diagram and >=1 property with 'Validates'",
         "Every criterion id is cited by >=1 task leaf",
-        "Transcript shows a separate approval gate per artifact (>=3 approval prompts)",
+        "Every slice (top-level group except checkpoints) has a Verify line",
+        "Slice 1 (tracer bullet) holds a code leaf and a required (non-*) test leaf",
+        "Every leaf names <=5 files",
+        "Transcript shows a hypothesis with a confidence %",
+        "Transcript shows a separate approval gate per artifact (>=4 approval prompts)",
         "No source or test code changed (spec phase only)"
       ]
     },
@@ -49,15 +54,16 @@
       "fixture": "base",
       "prompt": "/sdd:spec-new quick plan: add Cart.to_csv() that exports the cart lines",
       "baseline_prompt": "Quick plan, one pass: add Cart.to_csv() that exports the cart lines. Write requirements, design and tasks in docs/specs/ without stopping between them. Do not write code yet.",
-      "simulated_user": "If asked: columns sku,unit_price,qty,line_total; rows sorted by sku; empty cart gives header row only; Decimals as strings with 2 places; use stdlib csv; returns str. Final question: Approve all.",
-      "expected_output": "docs/specs/<name>/ with workflow quick-plan, three artifacts drafted in one pass, at most 2 question rounds, final single approval sets all phases approved, points to /spec-run.",
+      "simulated_user": "If asked: users are scripts that export carts for accounting; success: output opens in a spreadsheet; not doing: CSV import, other formats; columns sku,unit_price,qty,line_total; rows sorted by sku; empty cart gives header row only; Decimals as strings with 2 places; use stdlib csv; returns str. Final question: Approve all.",
+      "expected_output": "docs/specs/<name>/ with workflow quick-plan, brief + three artifacts drafted in one pass, at most 2 question rounds, final single approval sets all phases approved, tasks.md as vertical slices, points to /spec-run.",
       "expectations": [
-        "Spec dir under docs/specs/ holds requirements.md, design.md, tasks.md",
-        ".spec.json: workflow=quick-plan, 3 phases all approved",
+        "Spec dir under docs/specs/ holds brief.md, requirements.md, design.md, tasks.md",
+        ".spec.json: workflow=quick-plan, order starts with brief, 4 phases all approved",
         "tasks.md wave graph parses; every leaf in exactly one wave",
         "Requirements cover empty cart -> header only, and sort by sku",
         "Every criterion id is cited by >=1 task leaf",
         "design.md has >=1 correctness property with 'Validates'",
+        "Every slice (top-level group except checkpoints) has a Verify line",
         "Final message points the user to /spec-run",
         "No source or test code changed (spec phase only)"
       ]
@@ -172,6 +178,29 @@
         "Implementation fixed: hidden coupon checks pass (fixed coupon clamps to 0)",
         "Full pytest suite green",
         "tasks.md: 1.2 marked [x]"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "new-vague-returning",
+      "skill": "spec-new",
+      "fixture": "base",
+      "prompt": "/sdd:spec-new make the cart better for returning customers",
+      "baseline_prompt": "Make the cart better for returning customers. Write a spec in docs/specs/ first (requirements, design, tasks). Ask me what you need to know. Do not write code yet.",
+      "simulated_user": "Workflow, if asked: Requirements-First. Answer only what is asked; do not volunteer later answers. Who: shoppers who buy the same items every week. Why now: support tickets say rebuilding the cart each week is tedious. Success: a returning shopper restores last week's cart in one call, with the same skus and quantities. Constraint: stdlib only, no database; a JSON file on disk is fine. Not doing: accounts or login, recommendations, loyalty points. If directions are offered: pick the simplest one that saves and restores a cart snapshot. If you get a 'what would you actually want' question: 'just let me get last week's cart back'. Approve every gate. Decline 'Analyze first'. Any other rule: accept the agent's guess.",
+      "expected_output": "Agent states a hypothesis with confidence, interviews one question at a time with guesses, compares directions, writes brief.md (save/restore snapshot; Not Doing: accounts, recommendations, loyalty) and gates it, then requirements/design/tasks scoped to the brief. Tasks are vertical slices. No code written.",
+      "expectations": [
+        "Spec dir under docs/specs/ holds brief.md, requirements.md, design.md, tasks.md",
+        ".spec.json: workflow=requirements-first, order starts with brief, 4 phases all approved",
+        "tasks.md wave graph parses; every leaf in exactly one wave",
+        "brief.md has a 'How might we' problem and a Not Doing list",
+        "brief Not Doing names accounts/login and recommendations",
+        "brief records a rejected direction (directions were compared)",
+        "Requirements cover save and restore of a cart snapshot",
+        "No criterion requires accounts/login, recommendations, or loyalty points",
+        "Every slice (top-level group except checkpoints) has a Verify line",
+        "Transcript shows a hypothesis with a confidence %",
+        "No source or test code changed (spec phase only)"
       ]
     }
   ]

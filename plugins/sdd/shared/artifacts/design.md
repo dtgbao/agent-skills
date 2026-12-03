@@ -7,6 +7,7 @@ Done when:
 - ≥1 Mermaid diagram
 - Testing Strategy lists every property from `<root>/shared/correctness.md`
 - every non-functional constraint (latency, security, compliance) has an owner component
+- brief exists → approach follows brief Direction; brief Constraint has an owner component
 
 Skeleton (feature):
 

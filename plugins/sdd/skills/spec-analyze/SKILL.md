@@ -14,9 +14,9 @@ Spec: $ARGUMENTS. No name → list `docs/specs/*`, ask which.
 
 ## Steps
 
-1. Load. Read `requirements.md` (or `bugfix.md`) + `.spec.json`.
-   - Done when: file read, state read.
-2. Analyze. Dispatch `spec-analyst` subagent with file path. Subagent returns findings.
+1. Load. Read `requirements.md` (or `bugfix.md`) + `.spec.json` + `brief.md` when it exists.
+   - Done when: files read, state read.
+2. Analyze. Dispatch `spec-analyst` subagent with requirements path, plus brief path when it exists. Subagent returns findings.
    - Done when: findings list or `NO FINDINGS` returned.
 3. Resolve. Walk findings high → low. Ask (group related, ≤4 per call): option A | option B | Defer.
    - Done when: every finding resolved or deferred.
