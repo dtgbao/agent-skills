@@ -2,7 +2,7 @@
 	"$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
 	"name": "sdd",
 	"displayName": "Spec-Driven Development",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"description": "Spec-driven development: intent brief, requirements or bugfix, design, then vertically sliced tasks. Approval gates, requirements analysis, spec sync, wave execution, and property-based tests.",
 	"author": {
 		"name": "Bao Dang",

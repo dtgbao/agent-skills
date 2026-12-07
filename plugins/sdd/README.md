@@ -71,6 +71,7 @@ evals/                                        eval prompts, fixtures, grader
 - Every step ends on a checkable Done-when line.
 - Discovery asks one question per call, each with a guess. It stops when the agent can predict the next three answers.
 - `brief.md` holds intent and a Not Doing list. Requirements and design check scope against it.
+- `design.md` shows a project hierarchy for a new project and a module hierarchy for a new feature or module. Visuals follow the smallest-view rules in `shared/artifacts/design.md`.
 - Tasks are vertical slices: tracer bullet first, then highest risk. Each slice runs end to end and ends on a Verify line.
 - Subagents see one task or one document. Later steps stay out of their view.
 
