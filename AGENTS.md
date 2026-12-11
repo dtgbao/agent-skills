@@ -45,12 +45,14 @@ flowchart LR
         SAnalyze["spec-analyze"]
         SSync["spec-sync"]
         SRun["spec-run"]
+        SSetup["spec-setup → scripts/setup.py"]
         SShared["shared/ + agents/ (plugin root)"]
 
         SNew --> SShared
         SAnalyze --> SShared
         SSync --> SShared
         SRun --> SShared
+        SSetup -- "writes user-level agents from" --> SShared
     end
 
     SDesign -. "bundled variant" .-> FDesign

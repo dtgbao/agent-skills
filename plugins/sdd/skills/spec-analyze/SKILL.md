@@ -9,6 +9,7 @@ allowed-tools: Read, Edit, Glob, Grep, AskUserQuestion, Task
 
 Harness rules: `<root>/shared/harness.md`. `<root>` = two levels above this file's directory. Read the rules first.
 Path of this file unknown → find `<root>`: the directory that holds `skills/spec-analyze/SKILL.md` and `shared/harness.md`.
+Before step 1, run the setup gate in `<root>/shared/harness.md`.
 
 Spec: $ARGUMENTS. No name → list `docs/specs/*`, ask which.
 

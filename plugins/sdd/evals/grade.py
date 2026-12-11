@@ -201,6 +201,8 @@ def common_new(r, workflow, req_file, brief=False):
 def eval_new_reqfirst(r):
     s, res, tasks = common_new(r, "requirements-first", "requirements.md", brief=True)
     res.append(brief_checks(s)[2])
+    owner = re.search(r"(?im)^- Owner:.*cart\.py", r.read(s / "brief.md") if s else "")
+    res.append(E("brief.md Context names src/shop/cart.py as Owner", owner, owner.group(0) if owner else "missing"))
     req = r.read(s / "requirements.md") if s else ""
     lines = criteria_lines(req)
     bad = [l for l in lines if not EARS.match(l)]
@@ -410,6 +412,49 @@ def eval_run_property(r):
     return res
 
 
+MEDIUM = re.compile(r"(?i)sonnet|terra")
+
+
+def eval_setup_run_waves(r):
+    res = eval_run_waves(r)
+    p = r.dir / "outputs/subagents.json"
+    logs = json.loads(p.read_text()) if p.exists() else {"subagents": [], "parent_models": []}
+    runners = [s for s in logs["subagents"] if s.get("agent") and s["agent"].split(":")[-1] == "spec-task-runner"]
+    res.append(E("spec-task-runner ran as a named subagent", bool(runners), f"agents={[s.get('agent') for s in logs['subagents']]}"))
+    models = sorted({m for s in runners for m in s["models"]})
+    res.append(E("Every spec-task-runner ran on a medium model (sonnet or terra)", models and all(MEDIUM.search(m) for m in models), f"runner models={models}"))
+    tested = [s for s in runners if any(re.search(r"pytest", c) for c in s.get("tool_calls", []))]
+    res.append(E("Every spec-task-runner ran tests itself", runners and len(tested) == len(runners), f"{len(tested)}/{len(runners)} runners ran pytest"))
+    parent = set(logs["parent_models"])
+    res.append(E("spec-task-runner model is pinned, not the parent model", models and not set(models) & parent, f"runner={models} parent={sorted(parent)}"))
+    setup = logs.get("setup") or {}
+    files = list((r.dir / "outputs/setup").glob("spec-task-runner*")) if (r.dir / "outputs/setup").exists() else []
+    stamped = files and "sdd-setup" in files[0].read_text()[:400]
+    res.append(E("/spec-setup wrote a stamped spec-task-runner file and a setup.json entry", bool(setup.get("version") and stamped), f"version={setup.get('version')} file={[f.name for f in files]}"))
+    return res
+
+
+LIGHT = re.compile(r"(?i)haiku|luna|flash|mini")
+
+
+def eval_new_scout(r):
+    res = eval_new_reqfirst(r)
+    p = r.dir / "outputs/subagents.json"
+    logs = json.loads(p.read_text()) if p.exists() else {"subagents": []}
+    scouts = [s for s in logs["subagents"] if (s.get("agent") or "").split(":")[-1] == "spec-scout"]
+    res.append(E("spec-scout ran as a named subagent", bool(scouts), f"agents={[s.get('agent') for s in logs['subagents']]}"))
+    models = sorted({m for s in scouts for m in s["models"]})
+    res.append(E("Every spec-scout ran on a light model (haiku, luna, flash, mini)", models and all(LIGHT.search(m) for m in models), f"scout models={models}"))
+    m = re.search(r"(?i)owner\W[^\n]*cart\.py", r.transcript)
+    res.append(E("Transcript shows the scout's Owner (cart.py) to the user", m, m.group(0)[:120] if m else "missing"))
+    brief = r.read(r.spec() / "brief.md") if r.spec() else ""
+    ctx = brief.split("## Context", 1)[1].split("\n## ", 1)[0] if "## Context" in brief else ""
+    m = re.search(r"(?im)^- Record:.*\b[0-9a-f]{7,40}\b.*$", ctx)
+    res.append(E("brief.md Context has a Record line citing a commit sha", m, m.group(0)[:160] if m else ctx.strip()[:200] or "no Context section"))
+    res.append(E("brief.md Context carries the recorded rule: discounts never as negative line prices", re.search(r"(?i)negative", ctx), "found" if re.search(r"(?i)negative", ctx) else "missing"))
+    return res
+
+
 CHECKS = {
     "new-reqfirst-coupons": eval_new_reqfirst,
     "new-bugfix-remove-item": eval_new_bugfix,
@@ -421,6 +466,10 @@ CHECKS = {
     "run-waves": eval_run_waves,
     "run-property-fail": eval_run_property,
     "new-vague-returning": eval_new_vague,
+    "setup-run-waves-claude-code": eval_setup_run_waves,
+    "setup-run-waves-devin": eval_setup_run_waves,
+    "new-reqfirst-scout-claude-code": eval_new_scout,
+    "new-reqfirst-scout-devin": eval_new_scout,
 }
 
 

@@ -4,11 +4,12 @@ description: "Start a spec: Requirements-First, Design-First, Bugfix, or Quick P
 argument-hint: "[feature or bug description]"
 disable-model-invocation: true
 triggers: [user]
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion
+allowed-tools: Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion, Task
 ---
 
 Harness rules: `<root>/shared/harness.md`. `<root>` = two levels above this file's directory. Read the rules first.
 Path of this file unknown → find `<root>`: the directory that holds `skills/spec-new/SKILL.md` and `shared/harness.md`.
+Before step 1, run the setup gate in `<root>/shared/harness.md`.
 
 Input: $ARGUMENTS
 

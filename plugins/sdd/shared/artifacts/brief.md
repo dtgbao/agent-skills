@@ -6,6 +6,7 @@ Done when:
 - Not Doing has ≥1 item, each with a reason
 - every assumption has a check (how to prove it true or false)
 - directions step ran → chosen direction with reason, every rejected direction with one-line reason
+- Context = "Greenfield", or Owner and Flow filled; every Record line cites a sha or PR, or starts with `Inference:` or `Silent:`
 
 Skeleton:
 
@@ -23,6 +24,15 @@ How might we <...>?
 - Why now: <what changed>
 - Success: <observable result>
 - Constraint: <binding limit>
+
+## Context
+
+<"Greenfield", or:>
+
+- Owner: `<module path>` — <responsibility that holds the change>
+- Flow: `<entry>` → `<call>` → ...
+- Prior art: `<path>` — <what it solves> | none
+- Record: <decision or constraint> — <sha | PR #n>
 
 ## Direction
 

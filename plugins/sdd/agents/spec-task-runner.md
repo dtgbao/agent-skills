@@ -1,7 +1,9 @@
 ---
 name: spec-task-runner
 description: "Implement one task from a spec's tasks.md. Dispatched by spec-run, one per task, parallel inside a wave."
-tools: Read, Write, Edit, Glob, Grep, Bash
+# exec = Devin shell tool; Claude Code ignores it.
+tools: Read, Write, Edit, Glob, Grep, Bash, exec
+model: sonnet
 ---
 
 Caller gives: spec dir, task id, task text, `<root>` (absolute plugin root).
