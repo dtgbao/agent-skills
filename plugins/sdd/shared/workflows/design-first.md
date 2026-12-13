@@ -4,7 +4,7 @@ Order: brief, design, requirements, tasks. Run the gate (`<root>/shared/gate.md`
 
 ## Steps
 
-1. **Discover.** Follow `<root>/shared/discovery.md`. If the user set the stack or the architecture, skip the Directions step of discovery.
+1. **Discover.** Follow `<root>/shared/discovery.md`. If the user set the stack or the architecture, dispatch the scout with `directions: no`.
    - Done when: the `brief` phase is `approved`.
 2. **Pick the level.** Ask: High-Level (architecture, flows, non-functional requirements) | Low-Level (interfaces, algorithms, pseudocode, data structures, non-functional properties).
 3. **Read the context.** Read the existing architecture files and every constraint that the brief names.

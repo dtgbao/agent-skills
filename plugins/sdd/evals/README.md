@@ -22,7 +22,7 @@ These evals run the sdd skills in Claude Code and Devin on a small Python projec
 | 1 | setup | `spec-setup` | Claude Code, Devin |
 | 2 | gate-no-setup | `spec-new` | Devin |
 | 3 | new-tiny | `spec-new` | Claude Code, Devin |
-| 4 | new-reqfirst-holds | `spec-new` (scout, Requirements-First) | Claude Code, Devin |
+| 4 | new-reqfirst-holds | `spec-new` (scout + brainstorm, Requirements-First) | Claude Code, Devin |
 | 5 | new-designfirst-export | `spec-new` (Design-First) | Claude Code, Devin |
 | 6 | new-bugfix-due-date | `spec-new` (Bugfix) | Claude Code, Devin |
 | 7 | new-quickplan-search | `spec-new` (Quick Plan) | Claude Code, Devin |

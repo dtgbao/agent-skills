@@ -7,7 +7,7 @@ Done when:
 - The Success line is observable: a number, a state or a demo.
 - Not Doing has one or more items. Each item has a reason.
 - Each assumption has a check that shows it true or false.
-- If the Directions step ran, the brief shows the chosen direction with its reason. It also shows each rejected direction with a one-line reason.
+- If the Compare directions step of discovery ran, the brief shows the chosen direction with its reason. It also shows each rejected direction with a one-line reason.
 - Context is "Greenfield", or it has an Owner line and a Flow line.
 - Each Record line cites a sha or a PR, or starts with `Inference:` or `Silent:`.
 

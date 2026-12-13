@@ -67,11 +67,11 @@ scripts/spec_lint.py                          checks the structure of a spec bef
 scripts/test_spec_lint.py                     unit tests for spec_lint.py (pytest, run from evals/.venv)
 agents/spec-task-runner.md                    does one task for each dispatch
 agents/spec-analyst.md                        reviews requirements, read-only
-agents/spec-scout.md                          maps code and its record for discovery, read-only
+agents/spec-scout.md                          maps code and its record, brainstorms forks, read-only
 agents/spec-reviewer.md                       reviews the code change on one or more axes, read-only
 shared/                                       plain files that the skills read
   harness.md                                  terms, root path, input, ask, dispatch and setup gate rules
-  discovery.md                                scout, hypothesis, interview and directions, then brief.md
+  discovery.md                                scout, hypothesis, fork interview and directions, then brief.md
   state.md  gate.md  ears.md  correctness.md
   workflows/  artifacts/
   review/                                     one file for each review axis: spec, standards, blast radius
@@ -98,9 +98,15 @@ evals/                                        eval cases, fixture, runner and gr
 - Each workflow file loads only when the user picks that workflow.
 - Each step ends on a Done-when line. The agent can test that line.
 - Each gate runs `scripts/spec_lint.py` before it shows the artifact. The script checks the structure that a script can check: EARS forms, test cases, property generators, test order, waves and traceability. It prints one finding per line with the gap id, for example `tasks.md:16 T1 test leaf 1.3 comes after code leaf 1.2`. The agent fixes each error finding before the user sees the gate. A warning needs a fix or a reason at the gate. One `info:` line names the optional parts that the artifact omits, with their conditions, and needs no action. The evals use the same checks.
-- When the idea touches existing code, discovery dispatches `spec-scout` first. The scout maps the owner, the flow and prior art. It reads the record (commits, PRs) to find why the code is the way it is. It also searches the full log for each noun of the idea, so it finds code that the team removed. Code facts come from the scout report. The interview asks the user only about intent.
+- Discovery dispatches `spec-scout` first, on a light model. The report has two blocks:
+  - FACTS: the owner, the flow and prior art. The scout reads the record (commits, PRs) to find why the code is the way it is. It also searches the full log for each noun of the idea, so it finds code that the team removed. A greenfield idea has no FACTS.
+  - IDEAS: 2–4 readings of the intent, 4–6 variations, and 3–8 forks. A fork is one intent decision where the readings split. Each fork has one gap and a lean.
+- The scout brainstorms in a fresh context, before the main agent has a hypothesis. So the hypothesis of the main agent does not anchor the ideas.
+- Code facts come only from FACTS. The interview asks the user only about intent.
 - Discovery shows a hypothesis with a confidence percentage. The user accepts or changes the scout map.
-- Discovery asks one question in each call, and each question has a guess. The interview stops when the agent can predict the next three answers.
+- The interview asks one fork in each call. The lean of the fork is the guess. Each answer can close forks and open new ones. If an answer rules out every reading, the main agent writes new variations.
+- The interview stops when no fork is open and the agent can predict the next three answers.
+- After the interview, the main agent groups the variations into 2–3 directions. It knows the approved intent at that point. It recommends one direction, and the user picks one.
 - `brief.md` holds the intent and a Not Doing list. The requirements and the design check their scope against it.
 - `design.md` shows a project hierarchy for a new project and a module hierarchy for a new feature or module. The visuals follow the smallest-view rules in `shared/artifacts/design.md`.
 - The tasks are vertical slices. The tracer bullet comes first, then the slice with the highest risk. Each slice runs end to end and ends on a `Verify:` line.

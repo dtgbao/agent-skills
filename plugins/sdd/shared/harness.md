@@ -18,7 +18,8 @@ Each term has one meaning in every sdd file.
 | task | A leaf. The task id is the leaf id `N.M`. |
 | wave | A set of leaves that can run at the same time. The waves are in the `## Task Dependency Graph` JSON. |
 | checkpoint | A top-level item in `tasks.md` that runs the tests and asks the user about open questions. |
-| scout report | The report that the `spec-scout` agent returns. It holds the code facts for discovery. |
+| scout report | The report that the `spec-scout` agent returns. Its FACTS block holds the code facts for discovery. Its IDEAS block holds readings, variations and forks. |
+| fork | One intent decision in discovery where the readings split. The rules are in `<root>/shared/discovery.md`. |
 | change | The code difference that `/spec-review` reviews: the base compared to the working tree, without the spec files. |
 | axis | One point of view of a review: spec, standards or blast radius. The rules are in `<root>/shared/review/`. |
 | finding | One defect in `review.md`. It has a severity, a route and a decision. |

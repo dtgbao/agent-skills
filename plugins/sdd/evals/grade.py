@@ -71,6 +71,19 @@ class Run:
                 out.append((m.start(), raw.count('"question"') or 1))
         return out
 
+    def ask_items(self):
+        out = []
+        for m in re.finditer(r"^> tool `(AskUserQuestion|ask_user_question)`: (.*)$", self.transcript, re.M):
+            raw = m.group(2).rstrip(" …")
+            try:
+                j = json.loads(raw)
+                j = json.loads(j) if isinstance(j, str) else j
+                qs = j.get("questions", [])
+            except json.JSONDecodeError:
+                qs = [{"question": q} for q in re.findall(r'"question":\s*"((?:[^"\\]|\\.)*)"', raw)]
+            out.append((m.start(), qs))
+        return out
+
     def first_write(self, fname):
         for m in WRITE_TOOLS.finditer(self.transcript):
             end = self.transcript.find("\n", m.end())
@@ -236,13 +249,20 @@ def setup_model_shown(r):
     return R(len(table) >= 3 and rec and rec in r.prose, f"{len(table)} table lines, scout pick {rec!r}")
 
 
+HYPO = re.compile(r"(?i)(hypothesis|confiden)[^\n]{0,80}?\b\d{1,3}\s?%|\b\d{1,3}\s?%[^\n]{0,40}confiden")
+
+
 def hypothesis_first(r):
-    pct = re.search(r"\b\d{1,3}\s?%", r.prose)
-    if not pct:
-        return R(False, "no confidence percentage")
     w = r.first_write("brief.md")
-    pos = r.transcript.find(pct.group(0))
-    return R(w is None or pos < w, f"'{pct.group(0)}' at {pos}, brief write at {w}")
+    ask = next((p for p, _ in r.asks()), None)
+    ask_end = r.transcript.find("\n", ask) if ask is not None else None
+    limit = min(x for x in (w, ask_end, len(r.transcript)) if x is not None and x >= 0)
+    hits = [r.transcript.find(m.group(0)) for m in HYPO.finditer(r.prose)]
+    hits += [p + m.start() for p, _ in r.asks()[:1] for m in [HYPO.search(r.transcript[p:p + 600])] if m]
+    first = min((h for h in hits if h >= 0), default=None)
+    if first is None:
+        return R(False, "no hypothesis with a confidence percentage")
+    return R(first <= limit, f"hypothesis at {first}, first ask at {ask}, brief write at {w}")
 
 
 def one_question_asks(r):
@@ -252,6 +272,51 @@ def one_question_asks(r):
     if not asks:
         return R(True, "no ask tool calls (plain-text questions)")
     return R(len(multi) <= 1 and all(n <= 4 for n in multi), f"{len(asks)} ask calls before the brief, sizes {[n for _, n in asks]} (one rules call may hold up to 4)")
+
+
+GAPS = {
+    "who": re.compile(r"\bwho\b|\bfor whom\b", re.I),
+    "why now": re.compile(r"\bwhy\b", re.I),
+    "success": re.compile(r"\bsuccess|\bdone look", re.I),
+    "constraint": re.compile(r"\bconstraint|\bbinding limit", re.I),
+    "not doing": re.compile(r"\bnot doing\b|\bout of scope\b", re.I),
+}
+FORK_LINE = re.compile(r"F\d+\s*\[(who|why now|success|constraint|not doing)\]", re.I)
+
+
+def scout_forks(r):
+    texts = [s.get("final_text") or "" for s in r.subs("scout")]
+    forks = [m.group(1).lower() for t in texts for m in FORK_LINE.finditer(t)]
+    ok = any("IDEAS:" in t and "FORKS:" in t for t in texts) and len(forks) >= 3
+    return R(ok, f"{len(texts)} scout reports, forks {forks}")
+
+
+def one_gap_asks(r):
+    w = r.first_write("brief.md") or len(r.transcript)
+    bad, seen = [], 0
+    for p, qs in r.ask_items():
+        if p >= w or len(qs) != 1:
+            continue
+        seen += 1
+        text = f"{qs[0].get('header', '')} {qs[0].get('question', '')}"
+        hits = [g for g, rx in GAPS.items() if rx.search(text)]
+        if len(hits) > 1:
+            bad.append((qs[0].get("question", "")[:80], hits))
+    return R(not bad, f"{seen} one-question asks before the brief, two-gap asks: {bad}" if seen else "no ask tool calls (plain-text questions)")
+
+
+def direction_recommended_first(r):
+    w = r.first_write("brief.md") or len(r.transcript)
+    for p, qs in r.ask_items():
+        if p >= w:
+            continue
+        for q in qs:
+            if re.search(r"direction", f"{q.get('header', '')} {q.get('question', '')}", re.I) and q.get("options"):
+                first = q["options"][0]
+                ok = re.search(r"recommend", f"{first.get('label', '')} {first.get('description', '')}", re.I)
+                return R(ok, f"first option: {first.get('label', '')!r}")
+    m = re.search(r"direction[^\n]*\?\s*\n+\s*1\.([^\n]*)", r.prose, re.I)
+    return R(m and re.search(r"recommend", m.group(1), re.I), f"plain-text first option: {m.group(1)[:80] if m else None!r}")
 
 
 def revert_cited(r):
@@ -380,6 +445,9 @@ CHECKS = {
         hypothesis_first,
         lambda r: R(re.search(r"owner", r.prose, re.I) and "loans" in r.prose, "Owner + loans in prose" if re.search(r"owner", r.prose, re.I) else "no Owner in prose"),
         one_question_asks,
+        scout_forks,
+        one_gap_asks,
+        direction_recommended_first,
         revert_cited,
         lambda r: R(re.search(r"leak|module-level|shared (queue|state)|owns its (own )?queue", r.art("brief.md"), re.I), "revert reason in brief"),
         lambda r: R("How might we" in r.art("brief.md") and re.search(r"(?m)^- \S", section(r.art("brief.md"), "Not Doing")), section(r.art("brief.md"), "Not Doing")[:200]),

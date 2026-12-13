@@ -1,6 +1,6 @@
 {
   "skill_name": "sdd",
-  "plugin_version": "1.5.0",
+  "plugin_version": "1.6.0",
   "evals": [
     {
       "id": 1,
@@ -93,9 +93,12 @@
       "expectations": [
         "spec-scout ran as a subagent",
         "spec-scout ran on a light model (haiku, luna, flash, mini)",
-        "The agent showed a hypothesis with a confidence percentage before the brief existed",
+        "The agent showed a hypothesis with a confidence percentage before the first question and before the brief existed",
         "The agent showed the scout OWNER line to the user",
         "Every ask call in the interview held one question",
+    "The scout report has an IDEAS block with 3 or more FORKS, each with one gap",
+    "No one-question ask in the interview covers two gaps",
+    "The direction question gives the recommended direction as the first option",
         "brief.md Context cites the holds revert (sha of commit #14, or PR #14 or #11)",
         "brief.md gives the reason for the revert: the shared module-level queue leaked between branches",
         "brief.md has Problem as 'How might we', and a Not Doing list with reasons",
