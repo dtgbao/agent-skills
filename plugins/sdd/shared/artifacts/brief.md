@@ -1,12 +1,15 @@
 # brief.md
 
 Done when:
-- Problem = one "How might we …?" sentence
-- every Intent line holds one fact in the user's words; Success is observable (number, state, or demo)
-- Not Doing has ≥1 item, each with a reason
-- every assumption has a check (how to prove it true or false)
-- directions step ran → chosen direction with reason, every rejected direction with one-line reason
-- Context = "Greenfield", or Owner and Flow filled; every Record line cites a sha or PR, or starts with `Inference:` or `Silent:`
+
+- The Problem section is one "How might we …?" sentence.
+- Each Intent line holds one fact in the words of the user.
+- The Success line is observable: a number, a state or a demo.
+- Not Doing has one or more items. Each item has a reason.
+- Each assumption has a check that shows it true or false.
+- If the Directions step ran, the brief shows the chosen direction with its reason. It also shows each rejected direction with a one-line reason.
+- Context is "Greenfield", or it has an Owner line and a Flow line.
+- Each Record line cites a sha or a PR, or starts with `Inference:` or `Silent:`.
 
 Skeleton:
 
@@ -20,7 +23,7 @@ How might we <...>?
 ## Intent
 
 - Outcome: <one line>
-- Users: <who benefits>
+- Users: <who gets the benefit>
 - Why now: <what changed>
 - Success: <observable result>
 - Constraint: <binding limit>
@@ -29,20 +32,20 @@ How might we <...>?
 
 <"Greenfield", or:>
 
-- Owner: `<module path>` — <responsibility that holds the change>
+- Owner: `<module path>` — <the responsibility that holds the change>
 - Flow: `<entry>` → `<call>` → ...
 - Prior art: `<path>` — <what it solves> | none
 - Record: <decision or constraint> — <sha | PR #n>
 
 ## Direction
 
-<chosen direction and why, 1 paragraph>
+<the chosen direction and the reason, 1 paragraph>
 
 - Rejected: <direction> — <reason>
 
 ## Assumptions
 
-- <bet> — check: <how>
+- <bet> — check: <how to check it>
 
 ## Not Doing
 

@@ -1,13 +1,19 @@
 # Quick Plan
 
-One pass. Questions first, zero gates between artifacts.
+One pass. Ask the questions first. There are no gates between the artifacts.
 
 ## Steps
 
-1. Questions. Run steps 1–2 of `<root>/shared/discovery.md`. Then ask ≤4 questions per call, ≤2 calls. Gaps: success, not doing, constraint, edge cases, stack. Each question: your guess first, with its reason. Skip what prompt answers.
-   - Done when: every ambiguity that changes design is answered or assumed (assumption listed in brief Assumptions).
-2. Draft in order, no stop: `brief.md` → `requirements.md` → `design.md` → `tasks.md`. Formats in `<root>/shared/artifacts/`; properties per `<root>/shared/correctness.md`. Set every phase `draft`.
-   - Done when: four files exist, each artifact's Done-when list holds.
-3. One question: Approve all | Analyze requirements | Refine. Approve all → every phase `approved`. Then tell user: `/spec-run <name>`.
+1. **Ask the questions.**
+   - Run steps 1 and 2 of `<root>/shared/discovery.md`.
+   - Then ask a maximum of 4 questions in each call, and use a maximum of 2 calls.
+   - Ask about these gaps: success, not doing, constraint, edge cases, stack. Skip each gap that the prompt answers.
+   - For each question, give your guess as the first option, with its reason.
+   - Done when: each ambiguity that changes the design has an answer or an assumption. Put each assumption under Assumptions in the brief.
+2. **Write all artifacts.** Write them in this order without a stop: `brief.md`, `requirements.md`, `design.md`, `tasks.md`.
+   - The formats are in `<root>/shared/artifacts/`. Write the properties per `<root>/shared/correctness.md`.
+   - Set every phase to `draft`.
+   - Done when: the four files exist, and every item in the Done-when list of each artifact is true.
+3. **Ask for one decision.** Options: Approve all | Analyze requirements | Refine. If the user picks Approve all, set every phase to `approved`. Then tell the user to run `/spec-run <name>`.
 
-Domain unfamiliar or high-risk → recommend Requirements-First instead.
+If the domain is new to you or the risk is high, recommend Requirements-First.

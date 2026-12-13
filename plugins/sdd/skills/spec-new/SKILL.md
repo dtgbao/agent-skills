@@ -1,31 +1,35 @@
 ---
 name: spec-new
-description: "Start a spec: Requirements-First, Design-First, Bugfix, or Quick Plan."
+description: "Start a spec with one of four workflows: Requirements-First, Design-First, Bugfix or Quick Plan."
 argument-hint: "[feature or bug description]"
 disable-model-invocation: true
 triggers: [user]
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion, Task
 ---
 
-Harness rules: `<root>/shared/harness.md`. `<root>` = two levels above this file's directory. Read the rules first.
-Path of this file unknown → find `<root>`: the directory that holds `skills/spec-new/SKILL.md` and `shared/harness.md`.
-Before step 1, run the setup gate in `<root>/shared/harness.md`.
+Read the harness rules in `<root>/shared/harness.md` before you do other work. `<root>` is two levels above the folder of this file.
+If you do not know the path of this file, find `<root>`. It is the folder that holds `skills/spec-new/SKILL.md` and `shared/harness.md`.
+Run the setup gate in `<root>/shared/harness.md` before step 1.
 
 Input: $ARGUMENTS
 
 ## Steps
 
-1. Name. Kebab-case from input. Input empty → ask what to build or fix. `docs/specs/<name>/` exists → ask: resume or new name.
-   - Done when: name unique.
-2. Size. Typo or one-line change → say spec unneeded, do it direct, stop.
-3. Workflow. Input names one → use it. Else ask, options below. Done when: workflow chosen.
-   - Requirements-First: need clear, architecture open
-   - Design-First: stack or architecture fixed first
-   - Bugfix: defect, regressions costly
-   - Quick Plan: familiar feature, one pass, no gates
-4. State. Create dir + `.spec.json` per `<root>/shared/state.md`.
-5. Run workflow. Read only the chosen file:
-   - Requirements-First → `<root>/shared/workflows/requirements-first.md`
-   - Design-First → `<root>/shared/workflows/design-first.md`
-   - Bugfix → `<root>/shared/workflows/bugfix.md`
-   - Quick Plan → `<root>/shared/workflows/quick-plan.md`
+1. **Name the spec.**
+   - Make a kebab-case name from the input.
+   - If the input is empty, ask the user what to build or fix.
+   - If `docs/specs/<name>/` exists, ask: Resume this spec | Use a new name.
+   - Done when: no other spec in `docs/specs/` has this name.
+2. **Check the size.** If the change is a typo or a one-line change, tell the user that a spec is not necessary. Make the change directly, then stop.
+3. **Pick the workflow.** If the input names a workflow, use it. Else ask the user. Use these options:
+   - Requirements-First: the need is clear, and the architecture is open.
+   - Design-First: the team already chose the stack or the architecture.
+   - Bugfix: the change fixes a defect, and regressions are costly.
+   - Quick Plan: the feature is familiar. One pass, no gates.
+   - Done when: the workflow is chosen.
+4. **Create the state.** Create the spec folder and `.spec.json` per `<root>/shared/state.md`.
+5. **Run the workflow.** Read only the file of the chosen workflow:
+   - Requirements-First: `<root>/shared/workflows/requirements-first.md`
+   - Design-First: `<root>/shared/workflows/design-first.md`
+   - Bugfix: `<root>/shared/workflows/bugfix.md`
+   - Quick Plan: `<root>/shared/workflows/quick-plan.md`

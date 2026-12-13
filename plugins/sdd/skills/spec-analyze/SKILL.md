@@ -1,27 +1,29 @@
 ---
 name: spec-analyze
-description: "Find gaps, conflicts, and ambiguity in a spec's requirements before design."
+description: "Find gaps, conflicts and ambiguity in the requirements of a spec before the design starts."
 argument-hint: "<spec-name>"
 disable-model-invocation: true
 triggers: [user]
 allowed-tools: Read, Edit, Glob, Grep, AskUserQuestion, Task
 ---
 
-Harness rules: `<root>/shared/harness.md`. `<root>` = two levels above this file's directory. Read the rules first.
-Path of this file unknown → find `<root>`: the directory that holds `skills/spec-analyze/SKILL.md` and `shared/harness.md`.
-Before step 1, run the setup gate in `<root>/shared/harness.md`.
+Read the harness rules in `<root>/shared/harness.md` before you do other work. `<root>` is two levels above the folder of this file.
+If you do not know the path of this file, find `<root>`. It is the folder that holds `skills/spec-analyze/SKILL.md` and `shared/harness.md`.
+Run the setup gate in `<root>/shared/harness.md` before step 1.
 
-Spec: $ARGUMENTS. No name → list `docs/specs/*`, ask which.
+Spec: $ARGUMENTS. If the user gives no name, list the folders in `docs/specs/` and ask which spec to use.
 
 ## Steps
 
-1. Load. Read `requirements.md` (or `bugfix.md`) + `.spec.json` + `brief.md` when it exists.
-   - Done when: files read, state read.
-2. Analyze. Dispatch `spec-analyst` subagent with requirements path, plus brief path when it exists. Subagent returns findings.
-   - Done when: findings list or `NO FINDINGS` returned.
-3. Resolve. Walk findings high → low. Ask (group related, ≤4 per call): option A | option B | Defer.
-   - Done when: every finding resolved or deferred.
-4. Apply. Edit artifact per chosen options. Deferred → append under `## Open Questions`.
-   Artifact was `approved` → mark later phases `stale` per `<root>/shared/state.md`.
-5. Recheck. Dispatch `spec-analyst` again. Repeat steps 3–4 until `NO FINDINGS` or only deferred remain. Max 3 rounds.
-   - Done when: no open non-deferred finding.
+1. **Read the spec.** Read `requirements.md` (or `bugfix.md`) and `.spec.json`. If `brief.md` exists, read it too.
+   - Done when: you read the files and the state.
+2. **Analyze.** Dispatch the `spec-analyst` subagent. Give it the path of the requirements file. If the brief exists, also give it the path of the brief. The subagent returns findings.
+   - Done when: the subagent returns a list of findings or `NO FINDINGS`.
+3. **Resolve the findings.** Go through the findings from high severity to low severity. Ask the user about each finding. Put related findings in one call, with a maximum of 4 in each call. Options: option A | option B | Defer.
+   - Done when: the user resolved or deferred each finding.
+4. **Apply the decisions.**
+   - Edit the artifact as the chosen options say.
+   - Add each deferred finding under `## Open Questions` at the end of the artifact.
+   - If the artifact was `approved`, set the later phases to `stale` per `<root>/shared/state.md`.
+5. **Check again.** Dispatch `spec-analyst` again. Repeat steps 3 and 4 until it returns `NO FINDINGS` or only deferred findings stay. Do a maximum of 3 rounds.
+   - Done when: no open finding stays, except deferred findings.

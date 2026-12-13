@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Pick a model per sdd subagent and write user-level agent files for one harness.
+"""Pick a model for each sdd subagent and write user-level agent files for one harness.
 
 Usage:
   setup.py list  --harness <h>
   setup.py write --harness <h> --model <agent>=<id|inherit> ... [--force]
 
 Harnesses: claude-code, devin, codex, copilot, cursor.
-SDD_SETUP_HOME replaces the home directory for every path (tests).
+Tests can set SDD_SETUP_HOME. Its value replaces the home folder in every path.
 """
 import argparse
 import json
@@ -65,7 +65,7 @@ def agents():
     for p in sorted((ROOT / "agents").glob("*.md")):
         m = re.match(r"---\n(.*?)\n---\n(.*)", p.read_text(), re.S)
         if not m:
-            raise SetupError(f"{p}: no frontmatter")
+            raise SetupError(f"{p} has no frontmatter.")
         meta = {k: unquote(v) for k, v in re.findall(r"^([\w-]+):[ \t]*(.*)$", m.group(1), re.M)}
         out.append({
             "name": meta["name"],
@@ -80,15 +80,15 @@ def agents():
 def run(*cmd):
     exe = shutil.which(cmd[0])
     if not exe:
-        raise SetupError(f"`{cmd[0]}` is not on PATH")
+        raise SetupError(f"The command `{cmd[0]}` is not on PATH.")
     r = subprocess.run([exe, *cmd[1:]], capture_output=True, text=True, timeout=120)
     if r.returncode:
-        raise SetupError(f"`{' '.join(cmd)}` failed: {(r.stderr or r.stdout).strip()[:300]}")
+        raise SetupError(f"The command `{' '.join(cmd)}` failed: {(r.stderr or r.stdout).strip()[:300]}")
     return r.stdout
 
 
 def models_claude():
-    return [{"id": a, "label": f"newest Claude {a.title()} (alias)"} for a in CLAUDE_ALIASES], "aliases; a full ID such as claude-sonnet-5-5 also works"
+    return [{"id": a, "label": f"newest Claude {a.title()} (alias)"} for a in CLAUDE_ALIASES], "Claude aliases. A full ID such as claude-sonnet-5-5 also works."
 
 
 def models_devin():
@@ -107,7 +107,7 @@ def models_codex():
         if m.get("visibility") not in (None, "list"):
             item["hidden"] = True
         out.append(item)
-    return out, "codex debug models (your account's catalog)"
+    return out, "codex debug models. This is the catalog of your account."
 
 
 def models_copilot():
@@ -122,8 +122,8 @@ def models_copilot():
             elif ids:
                 break
     if not ids:
-        raise SetupError("no model list in `copilot help config`")
-    return [{"id": i} for i in ids], "copilot help config (full catalog; your plan may hold fewer)"
+        raise SetupError("The output of `copilot help config` has no model list.")
+    return [{"id": i} for i in ids], "copilot help config. This is the full catalog. Your plan can have fewer models."
 
 
 def models_cursor():
@@ -134,8 +134,8 @@ def models_cursor():
     body = text.split("Available models:", 1)[-1]
     ids = [m.group(1) for m in re.finditer(r"^\s*(?:[*-]\s*)?([a-z0-9][\w.\-]*)(?:\s|$)", body, re.M | re.I)]
     if not ids:
-        raise SetupError(f"no models in `{src}` output")
-    return [{"id": i} for i in dict.fromkeys(ids)], f"{src}; Cursor CLI loads only built-in agents, the IDE loads ~/.cursor/agents"
+        raise SetupError(f"The output of `{src}` has no models.")
+    return [{"id": i} for i in dict.fromkeys(ids)], f"{src}. The Cursor CLI loads only its built-in agents. The IDE loads ~/.cursor/agents."
 
 
 LISTERS = {"claude-code": models_claude, "devin": models_devin, "codex": models_codex, "copilot": models_copilot, "cursor": models_cursor}
@@ -212,16 +212,16 @@ def cmd_write(harness, picks, force):
     ver, all_agents = version(), agents()
     names = {a["name"] for a in all_agents}
     if unknown := set(picks) - names:
-        raise SetupError(f"unknown agent(s): {', '.join(sorted(unknown))}; known: {', '.join(sorted(names))}")
+        raise SetupError(f"Unknown agents: {', '.join(sorted(unknown))}. Known agents: {', '.join(sorted(names))}.")
     if missing := names - set(picks):
-        raise SetupError(f"missing --model for: {', '.join(sorted(missing))}")
-    stamp = f"{STAMP} {ver}: written by /spec-setup. Run it again after a plugin update."
+        raise SetupError(f"These agents have no --model value: {', '.join(sorted(missing))}.")
+    stamp = f"{STAMP} {ver}: /spec-setup wrote this file. Run /spec-setup again after a plugin update."
     d = agent_dir(harness)
     files = [(d / name, text) for name, text in (render(harness, a, picks[a["name"]], stamp) for a in all_agents)]
     if not force:
         foreign = [str(p) for p, _ in files if p.exists() and STAMP not in p.read_text()[:400]]
         if foreign:
-            raise SetupError(f"not written by /spec-setup, rerun with --force to replace: {', '.join(foreign)}")
+            raise SetupError(f"/spec-setup did not write these files. Run again with --force to replace them: {', '.join(foreign)}")
     d.mkdir(parents=True, exist_ok=True)
     for p, text in files:
         p.write_text(text)
@@ -239,8 +239,8 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--harness", required=True, choices=HARNESSES)
         if name == "write":
-            p.add_argument("--model", action="append", default=[], metavar="AGENT=ID", help="model ID, or inherit for the parent model")
-            p.add_argument("--force", action="store_true", help="replace agent files that /spec-setup did not write")
+            p.add_argument("--model", action="append", default=[], metavar="AGENT=ID", help="a model ID, or inherit to use the parent model")
+            p.add_argument("--force", action="store_true", help="replace the agent files that /spec-setup did not write")
     args = ap.parse_args()
     try:
         if args.cmd == "list":

@@ -1,15 +1,19 @@
 # requirements.md
 
-Criteria in `<root>/shared/ears.md`.
+Write the criteria per `<root>/shared/ears.md`.
 
 Done when:
-- every requirement has ≥1 criterion, numbered `N.M`
-- every criterion matches one EARS pattern, one behavior, one observable assertion
-- every system/actor term appears in Glossary
-- every input has bound or format (length, range, type)
-- every happy-path criterion has ≥1 failure or edge criterion (invalid input, dependency down, empty, concurrent)
-- zero unmeasured adjectives ("fast", "secure", "user-friendly")
-- brief exists → scope = brief Outcome; every Success line has ≥1 criterion; zero criteria for Not Doing items
+
+- Each requirement has one or more criteria. The criteria have the numbers `N.M`.
+- Each criterion matches one EARS pattern. It states one behavior and has one observable assertion.
+- Each system term and each actor term is in the Glossary.
+- Each input has a bound or a format: length, range or type.
+- Each happy-path criterion has one or more failure or edge criteria. Examples: invalid input, a dependency is down, empty input, concurrent calls.
+- No criterion uses an adjective without a measure. Examples of such adjectives: "fast", "secure", "user-friendly".
+- If a brief exists, these rules also apply:
+  - The scope is the Outcome of the brief.
+  - Each Success line has one or more criteria.
+  - No criterion covers a Not Doing item.
 
 Skeleton:
 
@@ -18,7 +22,7 @@ Skeleton:
 
 ## Introduction
 
-<what feature does, who uses it, 1 paragraph; brief exists → its Problem and Users>
+<what the feature does and who uses it, 1 paragraph. If a brief exists, use its Problem and Users.>
 
 ## Glossary
 

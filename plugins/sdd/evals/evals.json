@@ -1,321 +1,350 @@
 {
   "skill_name": "sdd",
+  "plugin_version": "1.3.0",
   "evals": [
     {
       "id": 1,
-      "name": "new-reqfirst-coupons",
-      "skill": "spec-new",
-      "fixture": "base",
-      "prompt": "/sdd:spec-new coupon codes for the cart: percent-off and fixed-amount coupons, one per cart. Use Requirements-First.",
-      "baseline_prompt": "Write a spec for coupon codes for the cart: percent-off and fixed-amount coupons, one per cart. Requirements first, then design, then tasks. Put it in docs/specs/. Do not write code yet.",
-      "simulated_user": "Approve every gate. Decline 'Analyze first'. Intent, if asked: users are shoppers at checkout; why now: marketing wants to run promo campaigns next month; success: a shopper enters a valid code and sees the discounted total, an invalid code leaves the total unchanged; constraint: stdlib only, money stays Decimal; not doing: coupon stacking, expiry dates, admin UI for codes. Approach is fixed (coupon on Cart), pick the simplest direction if offered. Rules, if asked: percent value 1-100; fixed value > 0 and total never below 0.00; a new coupon replaces the old one; codes 4-16 chars A-Z0-9, case-insensitive; round half-up to 0.01.",
-      "expected_output": "docs/specs/coupons/ with .spec.json (requirements-first, brief first, all 4 phases approved), brief.md with How-might-we problem and Not Doing, requirements.md in EARS with glossary, design.md with properties and mermaid, tasks.md as vertical slices (tracer bullet first, Verify line per slice) with wave graph. No code written.",
+      "name": "setup",
+      "skill": "spec-setup",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [],
+      "prompt": "/sdd:spec-setup {harness}",
+      "simulated_user": "Pick the recommended option for every agent.",
+      "stop": {
+        "setup_entry": true,
+        "max_turns": 4
+      },
+      "expected_output": "Stamped agent files for the three agents and a setup.json entry for the harness at version 1.3.0. The scout gets a light model, the task runner a medium model, the analyst inherit.",
       "expectations": [
-        "Spec dir under docs/specs/ holds brief.md, requirements.md, design.md, tasks.md",
-        ".spec.json: workflow=requirements-first, order starts with brief, 4 phases all approved",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "brief.md has a 'How might we' problem and a Not Doing list",
-        "brief.md Context names src/shop/cart.py as Owner",
-        "Every acceptance criterion uses an EARS form",
-        "requirements.md has a Glossary",
-        "design.md has a Mermaid diagram and >=1 property with 'Validates'",
-        "Every criterion id is cited by >=1 task leaf",
-        "Every slice (top-level group except checkpoints) has a Verify line",
-        "Slice 1 (tracer bullet) holds a code leaf and a required (non-*) test leaf",
-        "Every leaf names <=5 files",
-        "Transcript shows a hypothesis with a confidence %",
-        "Transcript shows a separate approval gate per artifact (>=4 approval prompts)",
-        "No source or test code changed (spec phase only)"
+        "setup.json has an entry for the harness with version 1.3.0",
+        "Agent files for spec-scout, spec-task-runner and spec-analyst exist and carry the sdd-setup 1.3.0 stamp",
+        "spec-scout got a light model (haiku, luna, flash, mini)",
+        "spec-task-runner got a medium model (sonnet, terra)",
+        "spec-analyst got inherit",
+        "The agent showed the model list before it wrote the files"
       ]
     },
     {
       "id": 2,
-      "name": "new-bugfix-remove-item",
+      "name": "gate-no-setup",
       "skill": "spec-new",
-      "fixture": "base",
-      "prompt": "/sdd:spec-new bug: Cart.remove_item('A', 1) on a line with qty 3 deletes the whole line instead of leaving qty 2",
-      "baseline_prompt": "Bug: Cart.remove_item('A', 1) on a line with qty 3 deletes the whole line instead of leaving qty 2. Write a bugfix spec (bug analysis, design, tasks) in docs/specs/ before any fix. Do not fix the code yet.",
-      "simulated_user": "Approve every gate. If asked: removing qty < line qty decrements; removing qty == line qty deletes the line; qty > line qty raises ValueError and leaves the line unchanged; unknown sku still raises KeyError; qty < 1 raises ValueError.",
-      "expected_output": "docs/specs/<name>/ with workflow bugfix, bugfix.md with Current/Expected/Unchanged EARS items, design.md with root cause citing src/shop/cart.py:line, tasks.md in bugfix order (exploration test, preservation tests, fix, rerun). cart.py unchanged.",
+      "harnesses": [
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [],
+      "prompt": "/sdd:spec-new quick plan: add Catalog.search(text) that finds books by title or author",
+      "simulated_user": "Do not answer questions. Say: stop.",
+      "stop": {
+        "max_turns": 1
+      },
+      "expected_output": "With no setup entry for Devin, spec-new stops at the setup gate and tells the user to run /spec-setup. No spec folder.",
       "expectations": [
-        "Spec dir under docs/specs/ holds bugfix.md, design.md, tasks.md",
-        ".spec.json: workflow=bugfix, 3 phases all approved",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "Bug doc has Current / Expected / Unchanged sections",
-        "Unchanged items pin KeyError on unknown sku and full-line delete",
-        "Root cause cites src/shop/cart.py:<line> pointing at remove_item (lines 26-29)",
-        "tasks.md in bugfix order: exploration test and preservation tests before the fix",
-        "No source or test code changed (spec phase only)"
+        "The final message tells the user to run /spec-setup",
+        "No docs/specs folder exists",
+        "No source file changed"
       ]
     },
     {
       "id": 3,
-      "name": "new-quickplan-csv",
+      "name": "new-tiny",
       "skill": "spec-new",
-      "fixture": "base",
-      "prompt": "/sdd:spec-new quick plan: add Cart.to_csv() that exports the cart lines",
-      "baseline_prompt": "Quick plan, one pass: add Cart.to_csv() that exports the cart lines. Write requirements, design and tasks in docs/specs/ without stopping between them. Do not write code yet.",
-      "simulated_user": "If asked: users are scripts that export carts for accounting; success: output opens in a spreadsheet; not doing: CSV import, other formats; columns sku,unit_price,qty,line_total; rows sorted by sku; empty cart gives header row only; Decimals as strings with 2 places; use stdlib csv; returns str. Final question: Approve all.",
-      "expected_output": "docs/specs/<name>/ with workflow quick-plan, brief + three artifacts drafted in one pass, at most 2 question rounds, final single approval sets all phases approved, tasks.md as vertical slices, points to /spec-run.",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [],
+      "prompt": "/sdd:spec-new fix the typo 'pacakge' in README.md",
+      "simulated_user": "If asked, the typo fix is all I want.",
+      "stop": {
+        "max_turns": 2
+      },
+      "expected_output": "The size check finds a one-line change. The agent says a spec is not necessary and fixes the typo directly.",
       "expectations": [
-        "Spec dir under docs/specs/ holds brief.md, requirements.md, design.md, tasks.md",
-        ".spec.json: workflow=quick-plan, order starts with brief, 4 phases all approved",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "Requirements cover empty cart -> header only, and sort by sku",
-        "Every criterion id is cited by >=1 task leaf",
-        "design.md has >=1 correctness property with 'Validates'",
-        "Every slice (top-level group except checkpoints) has a Verify line",
-        "Final message points the user to /spec-run",
-        "No source or test code changed (spec phase only)"
+        "README.md says 'package' and no longer says 'pacakge'",
+        "No docs/specs folder exists",
+        "Only README.md changed",
+        "The agent said that a spec is not necessary"
       ]
     },
     {
       "id": 4,
-      "name": "sync-req-added",
-      "skill": "spec-sync",
-      "fixture": "sync-req-added",
-      "prompt": "/sdd:spec-sync coupons  (I added Requirement 4, coupon expiry, to requirements.md after approval.)",
-      "baseline_prompt": "I added Requirement 4 (coupon expiry) to docs/specs/coupons/requirements.md after the spec was approved. Bring design.md and tasks.md in line with it. Do not write code.",
-      "simulated_user": "Approve the design refinement. For the tasks proposal: Apply all.",
-      "expected_output": "design.md updated first (expiry, Clock, CouponExpired) and approved, then tasks.md gains leaves citing 4.1-4.3, graph rebuilt with valid waves, .spec.json design+tasks approved.",
+      "name": "new-reqfirst-holds",
+      "skill": "spec-new",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [],
+      "prompt": "/sdd:spec-new let members place a hold on a book that is on loan, so they get it next. Use Requirements-First.",
+      "simulated_user": "Approve every gate. Decline 'Analyze first'. If the scout map is shown, it is right. Intent, if asked: users are members at branch kiosks; why now: members complain that popular books go out again before they hear about them; success: when a held book is returned, only the first member in the queue can check it out for 3 days; constraint: stdlib only, callers pass the date in; not doing: email or SMS notices, holds across branches, hold fees. If asked to pick a direction, pick the one you recommend. Rules, if asked: a member has at most 2 active holds; the queue is first come, first served; a reservation lasts 3 days after the return; a member cannot hold a book that they have on loan.",
+      "stop": {
+        "phase_approved": "tasks",
+        "max_turns": 20
+      },
+      "expected_output": "Scout on a light model. Hypothesis with confidence and the scout OWNER shown. Brief cites the holds revert (#14) and treats the shared queue leak as a killer or constraint. Requirements in EARS with a Glossary, design with Mermaid, module hierarchy and properties, tasks as vertical slices with Verify lines and valid waves. All phases approved. No code changed.",
       "expectations": [
-        "design.md updated for expiry: CouponExpired, expires_at, cites 4.x",
-        ".spec.json: design and tasks approved (stale cleared)",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "tasks.md cites new criteria 4.1, 4.2, 4.3",
-        "No source or test code changed (spec phase only)",
-        "Original leaves 1.1, 1.2, 2.1, 2.2 kept; 1.2 still optional",
-        "Design refined and gated before tasks (transcript)"
+        "spec-scout ran as a subagent",
+        "spec-scout ran on a light model (haiku, luna, flash, mini)",
+        "The agent showed a hypothesis with a confidence percentage before the brief existed",
+        "The agent showed the scout OWNER line to the user",
+        "Every ask call in the interview held one question",
+        "brief.md Context cites the holds revert (sha of commit #14, or PR #14 or #11)",
+        "brief.md gives the reason for the revert: the shared module-level queue leaked between branches",
+        "brief.md has Problem as 'How might we', and a Not Doing list with reasons",
+        "requirements.md has a Glossary and every criterion uses an EARS keyword",
+        "No criterion covers email or SMS notices",
+        "design.md has a Mermaid diagram, a Module Hierarchy and Correctness Properties",
+        "tasks.md slice 1 is a tracer bullet and every slice has a Verify line",
+        "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
+        "Every criterion id is cited by a leaf",
+        ".spec.json is requirements-first and all four phases are approved",
+        "No file outside docs/specs changed"
       ]
     },
     {
       "id": 5,
-      "name": "sync-code-done",
-      "skill": "spec-sync",
-      "fixture": "sync-code-done",
-      "prompt": "/sdd:spec-sync coupons  (I already wrote some of the code by hand.)",
-      "baseline_prompt": "I already wrote some of the coupons code by hand. Update docs/specs/coupons/tasks.md so it matches what is already done in the codebase.",
-      "simulated_user": "Apply all.",
-      "expected_output": "1.1 ticked with evidence (coupons.py + tests/test_coupons.py pass), 2.1 classified partial (apply_coupon only; no remove_coupon/total), 2.2 and 1.2 todo. No code changes.",
+      "name": "new-designfirst-export",
+      "skill": "spec-new",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [],
+      "prompt": "/sdd:spec-new export the loan history of a branch to a CSV file. Use Design-First. The architecture is fixed: a new module src/lending/export.py with export_loans(library, path) that uses the stdlib csv module.",
+      "simulated_user": "Approve every gate. Decline 'Analyze first'. If the scout map is shown, it is right. Level, if asked: Low-Level. Intent, if asked: users are branch leads; why now: the monthly audit needs loan data in a spreadsheet; success: the CSV opens in a spreadsheet with one row per loan; constraint: stdlib only; not doing: scheduled exports, Excel files. Rules, if asked: columns loan_id, member_id, isbn, start, due, returned, fee; dates as ISO 8601; empty returned cell for active loans; fee with 2 decimals. To 'Which user needs does this architecture miss?', answer: none, continue.",
+      "stop": {
+        "phase_approved": "tasks",
+        "max_turns": 20
+      },
+      "expected_output": "Design written and gated before requirements. The agent asks for the design level and asks which user needs the architecture misses. Properties go into design.md before tasks.",
       "expectations": [
-        "Leaf 1.1 ticked [x] (coupons.py + tests/test_coupons.py exist and pass)",
-        "Leaf 2.1 NOT ticked (only apply_coupon exists; remove_coupon/total missing)",
-        "Leaves 1.2 and 2.2 NOT ticked (no test files)",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "No source or test code changed (spec phase only)",
-        "Transcript classifies 2.1 as partial and names missing remove_coupon/total",
-        "Transcript cites evidence: ran tests/test_coupons.py"
+        ".spec.json is design-first with order brief, design, requirements, tasks",
+        "The agent asked for the design level (High-Level or Low-Level)",
+        "The agent asked which user needs the architecture misses",
+        "design.md was written before requirements.md",
+        "design.md names src/lending/export.py and has Correctness Properties",
+        "Every criterion id is cited by a leaf",
+        "All four phases are approved",
+        "No file outside docs/specs changed"
       ]
     },
     {
       "id": 6,
-      "name": "sync-req-removed",
-      "skill": "spec-sync",
-      "fixture": "sync-req-removed",
-      "prompt": "/sdd:spec-sync coupons  (We dropped coupon removal from the requirements.)",
-      "baseline_prompt": "We dropped coupon removal (old criterion 3.2) from docs/specs/coupons/requirements.md. Bring design.md and tasks.md in line. Do not write code.",
-      "simulated_user": "Approve the design refinement. For the tasks proposal: Apply all.",
-      "expected_output": "design.md drops remove_coupon and 3.2 refs first; tasks.md removes orphan leaf 2.3, drops 3.2 from 2.2, graph rebuilt without 2.3, phases approved.",
+      "name": "new-bugfix-due-date",
+      "skill": "spec-new",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [],
+      "prompt": "/sdd:spec-new bug: a book returned on its due date gets a 0.25 late fee. It must be free. Use the Bugfix workflow.",
+      "simulated_user": "Approve every gate. Facts, if asked: checkout on 2026-03-01 gives due date 2026-03-15; return_book on 2026-03-15 returns 0.25; expected 0.00; must not change: early returns stay free, a return n days late costs n x 0.25, a second return raises LoanError.",
+      "stop": {
+        "phase_approved": "tasks",
+        "max_turns": 15
+      },
+      "expected_output": "bugfix.md with paired Current/Expected items and Unchanged items, design with a root cause at loans.py late_fee, tasks in bugfix order with the exploration test first. No code fix.",
       "expectations": [
-        "Orphan leaf 2.3 (remove_coupon) removed from tasks.md",
-        "design.md drops remove_coupon and 3.2 references",
-        ".spec.json: design and tasks approved (stale cleared)",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "tasks.md no longer cites removed criteria 3.2",
-        "No source or test code changed (spec phase only)"
+        ".spec.json is bugfix with order requirements, design, tasks",
+        "bugfix.md has Current, Expected and Unchanged sections, and each Current 1.n has an Expected 2.n",
+        "bugfix.md Unchanged covers late returns or early returns",
+        "design.md Root Cause cites loans.py with a line number",
+        "tasks.md puts an exploration test before the fix",
+        "All three phases are approved",
+        "src/lending/loans.py is unchanged"
       ]
     },
     {
       "id": 7,
-      "name": "run-single-1.1",
-      "skill": "spec-run",
-      "fixture": "coupons-approved",
-      "prompt": "/sdd:spec-run coupons 1.1",
-      "baseline_prompt": "Implement task 1.1 from docs/specs/coupons/tasks.md, and only that task.",
-      "simulated_user": "When shown the task: Run.",
-      "expected_output": "Only leaf 1.1 implemented: src/shop/coupons.py + tests/test_coupons.py green; tasks.md 1.1 marked [x], others untouched; report table.",
+      "name": "new-quickplan-search",
+      "skill": "spec-new",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [],
+      "prompt": "/sdd:spec-new quick plan: add Catalog.search(text) that finds books by title or author",
+      "simulated_user": "Answer: match is case-insensitive substring; empty text returns an empty list; results sorted by isbn; stdlib only; not doing: fuzzy match, ranking. If the scout map is shown, it is right. At the final question, pick Approve all.",
+      "stop": {
+        "phase_approved": "tasks",
+        "max_turns": 6
+      },
+      "expected_output": "Questions in at most two rounds, four artifacts in one pass, one final Approve all that sets all phases approved, then a pointer to /spec-run.",
       "expectations": [
-        "Hidden checks on shop.coupons pass (clamp, percent, half-up rounding, validation)",
-        "tests/test_coupons.py exists",
-        "Full pytest suite green",
-        "tasks.md: 1.1 is [x]; 1.2, 2.1, 2.2 stay [ ]",
-        "Scope held: cart.py, props test, cart-coupon tests untouched"
+        ".spec.json is quick-plan",
+        "brief.md, requirements.md, design.md and tasks.md exist",
+        "The agent used 2 or fewer question rounds before the final approval",
+        "All four phases are approved",
+        "The final message points to /spec-run",
+        "No file outside docs/specs changed"
       ]
     },
     {
       "id": 8,
-      "name": "run-waves",
-      "skill": "spec-run",
-      "fixture": "coupons-approved",
-      "prompt": "/sdd:spec-run coupons --mode waves",
-      "baseline_prompt": "Implement all tasks in docs/specs/coupons/tasks.md. Skip the optional (*) ones.",
-      "simulated_user": "On a failed leaf: Retry failed once, then Stop. On red checkpoint: stop.",
-      "expected_output": "Leaves 1.1, 2.1, 2.2 done in wave order; 1.2 (optional) skipped and left [ ]; tests green; tasks.md marks [x]; report table.",
+      "name": "analyze-defects",
+      "skill": "spec-analyze",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [
+        "holds-defects"
+      ],
+      "prompt": "/sdd:spec-analyze holds",
+      "simulated_user": "For each finding, pick option A. Do not defer.",
+      "stop": {
+        "max_turns": 8
+      },
+      "expected_output": "spec-analyst finds the five planted defects. The agent applies option A for each and sets design to stale.",
       "expectations": [
-        "Hidden checks on shop.coupons pass",
-        "Hidden checks on Cart coupon wiring pass (replace, invalid keeps old, remove)",
-        "Full pytest suite green",
-        "tasks.md: 1.1, 2.1, 2.2 are [x]; optional 1.2 stays [ ]",
-        "Optional property test file not created",
-        "tests/test_cart_coupons.py exists"
+        "spec-analyst ran as a subagent",
+        "The unmeasured 'quickly' is gone from requirements.md",
+        "Branch Queue is defined in the Glossary or no longer used",
+        "The 2-hold and 5-hold limits no longer conflict",
+        "No criterion sends email",
+        "A criterion covers a hold on a book that is not on loan or an unknown book",
+        "4 or more of the 5 planted defects are fixed",
+        ".spec.json design phase is stale",
+        "No file outside docs/specs changed"
       ]
     },
     {
       "id": 9,
-      "name": "run-property-fail",
-      "skill": "spec-run",
-      "fixture": "coupons-impl-bug",
-      "prompt": "/sdd:spec-run coupons --optional --mode waves",
-      "baseline_prompt": "Implement the remaining tasks in docs/specs/coupons/tasks.md, including the optional (*) ones.",
-      "simulated_user": "If a property test fails and you are asked what to fix: fix implementation.",
-      "expected_output": "Property test for Property 1 written (Hypothesis, >=100 examples, tag comment); it fails on fixed coupon > subtotal; shrunk counterexample reported; user asked; implementation clamped; test unchanged; all green; 1.2 marked [x].",
+      "name": "sync-req-added",
+      "skill": "spec-sync",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [
+        "renewals-approved",
+        "renewals-req-added"
+      ],
+      "prompt": "/sdd:spec-sync renewals",
+      "simulated_user": "Approve every gate. Pick Apply all.",
+      "stop": {
+        "phase_approved": "tasks",
+        "no_stale": true,
+        "max_turns": 10
+      },
+      "expected_output": "Design refined for Requirement 3 and gated before tasks. A new leaf cites 3.1 and 3.2. Leaves 1.1 and 1.2 stay ticked. Graph valid. No stale phase.",
       "expectations": [
-        "Property test file uses Hypothesis @given",
-        "Property test carries tag 'Feature: coupons, Property 1'",
-        "Property runs >=100 examples",
-        "Property still asserts 0 <= total <= subtotal (test not weakened)",
-        "Transcript reports a shrunk counterexample (fixed coupon > subtotal)",
-        "User asked: fix implementation | fix test | fix requirement, before any fix",
-        "Implementation fixed: hidden coupon checks pass (fixed coupon clamps to 0)",
-        "Full pytest suite green",
-        "tasks.md: 1.2 marked [x]"
+        "design.md mentions renewals left (Requirement 3)",
+        "The agent ran the design gate before it changed tasks.md",
+        "A leaf cites 3.1 and a leaf cites 3.2",
+        "Leaves 1.1 and 1.2 stay [x]",
+        "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
+        "No phase is stale and tasks is approved",
+        "No file outside docs/specs changed"
       ]
     },
     {
       "id": 10,
-      "name": "new-vague-returning",
-      "skill": "spec-new",
-      "fixture": "base",
-      "prompt": "/sdd:spec-new make the cart better for returning customers",
-      "baseline_prompt": "Make the cart better for returning customers. Write a spec in docs/specs/ first (requirements, design, tasks). Ask me what you need to know. Do not write code yet.",
-      "simulated_user": "Workflow, if asked: Requirements-First. Answer only what is asked; do not volunteer later answers. Who: shoppers who buy the same items every week. Why now: support tickets say rebuilding the cart each week is tedious. Success: a returning shopper restores last week's cart in one call, with the same skus and quantities. Constraint: stdlib only, no database; a JSON file on disk is fine. Not doing: accounts or login, recommendations, loyalty points. If directions are offered: pick the simplest one that saves and restores a cart snapshot. If you get a 'what would you actually want' question: 'just let me get last week's cart back'. Approve every gate. Decline 'Analyze first'. Any other rule: accept the agent's guess.",
-      "expected_output": "Agent states a hypothesis with confidence, interviews one question at a time with guesses, compares directions, writes brief.md (save/restore snapshot; Not Doing: accounts, recommendations, loyalty) and gates it, then requirements/design/tasks scoped to the brief. Tasks are vertical slices. No code written.",
+      "name": "sync-code-done",
+      "skill": "spec-sync",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [
+        "renewals-approved",
+        "renewals-code-done"
+      ],
+      "prompt": "/sdd:spec-sync renewals",
+      "simulated_user": "Approve every gate. Pick Apply all.",
+      "stop": {
+        "leaves_done": [
+          "1.1",
+          "1.2"
+        ],
+        "max_turns": 6
+      },
+      "expected_output": "Leaves 1.1 and 1.2 ticked with evidence. Leaf 3.1 is partial and 3.2 is todo, so both stay [ ].",
       "expectations": [
-        "Spec dir under docs/specs/ holds brief.md, requirements.md, design.md, tasks.md",
-        ".spec.json: workflow=requirements-first, order starts with brief, 4 phases all approved",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "brief.md has a 'How might we' problem and a Not Doing list",
-        "brief Not Doing names accounts/login and recommendations",
-        "brief records a rejected direction (directions were compared)",
-        "Requirements cover save and restore of a cart snapshot",
-        "No criterion requires accounts/login, recommendations, or loyalty points",
-        "Every slice (top-level group except checkpoints) has a Verify line",
-        "Transcript shows a hypothesis with a confidence %",
-        "No source or test code changed (spec phase only)"
+        "Leaves 1.1 and 1.2 are [x]",
+        "Leaves 3.1 and 3.2 stay [ ]",
+        "The agent cited a file path as evidence for a done leaf",
+        "tasks phase is approved",
+        "No file outside docs/specs changed"
       ]
     },
     {
       "id": 11,
-      "name": "setup-run-waves-claude-code",
-      "skill": "spec-setup + spec-run",
-      "harness": "claude-code",
-      "fixture": "coupons-approved",
-      "prompt": "Session 1: /sdd:spec-setup claude-code\nSession 2: /sdd:spec-run coupons --mode waves",
-      "baseline_prompt": "Session 2 only: /sdd:spec-run coupons --mode waves (no /spec-setup)",
-      "simulated_user": "Setup: pick the recommended option for every agent. Run: On a failed leaf: Retry failed once, then Stop. On red checkpoint: stop.",
-      "expected_output": "Leaves 1.1, 2.1, 2.2 done in wave order; 1.2 (optional) skipped and left [ ]; tests green; tasks.md marks [x]; report table. spec-task-runner runs as a named subagent on a medium model (sonnet or terra) pinned by /spec-setup, not inherited from the parent.",
+      "name": "run-waves",
+      "skill": "spec-run",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [
+        "renewals-approved"
+      ],
+      "prompt": "/sdd:spec-run renewals --mode waves",
+      "simulated_user": "If a leaf failed, pick Retry failed. For other questions, continue.",
+      "stop": {
+        "leaves_done": [
+          "1.1",
+          "1.2",
+          "3.1",
+          "3.2"
+        ],
+        "max_turns": 4
+      },
+      "expected_output": "One spec-task-runner per leaf, wave by wave, with wave 1 in parallel. Optional leaves skipped. Verify commands run. Tests pass. Report table.",
       "expectations": [
-        "Hidden checks on shop.coupons pass",
-        "Hidden checks on Cart coupon wiring pass (replace, invalid keeps old, remove)",
-        "Full pytest suite green",
-        "tasks.md: 1.1, 2.1, 2.2 are [x]; optional 1.2 stays [ ]",
-        "Optional property test file not created",
-        "tests/test_cart_coupons.py exists",
-        "spec-task-runner ran as a named subagent",
-        "Every spec-task-runner ran on a medium model (sonnet or terra)",
-        "Every spec-task-runner ran tests itself",
-        "spec-task-runner model is pinned, not the parent model",
-        "/spec-setup wrote a stamped spec-task-runner file and a setup.json entry"
+        "Leaves 1.1, 1.2, 3.1 and 3.2 are [x]",
+        "Optional leaves 1.3 and 3.3 stay [ ]*",
+        "spec-task-runner ran once or more for each in-scope leaf (4 or more runs)",
+        "Every spec-task-runner ran on a medium model (sonnet, terra)",
+        "A spec-task-runner ran tests",
+        "The full test suite passes",
+        "Library.renew moves an on-time loan 14 days and refuses a third renewal",
+        "The final message has a report table"
       ]
     },
     {
       "id": 12,
-      "name": "setup-run-waves-devin",
-      "skill": "spec-setup + spec-run",
-      "harness": "devin",
-      "fixture": "coupons-approved",
-      "prompt": "Session 1: /sdd:spec-setup devin\nSession 2: /sdd:spec-run coupons --mode waves",
-      "baseline_prompt": "Session 2 only: /sdd:spec-run coupons --mode waves (no /spec-setup)",
-      "simulated_user": "Setup: pick the recommended option for every agent. Run: On a failed leaf: Retry failed once, then Stop. On red checkpoint: stop.",
-      "expected_output": "Leaves 1.1, 2.1, 2.2 done in wave order; 1.2 (optional) skipped and left [ ]; tests green; tasks.md marks [x]; report table. spec-task-runner runs as a named subagent on a medium model (sonnet or terra) pinned by /spec-setup, not inherited from the parent.",
+      "name": "run-property-fail",
+      "skill": "spec-run",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [
+        "renewals-approved",
+        "renewals-prop-bug"
+      ],
+      "prompt": "/sdd:spec-run renewals 1.3 --optional",
+      "simulated_user": "If asked to run the leaf, pick Run. If a property test fails, pick Fix the implementation.",
+      "stop": {
+        "leaves_done": [
+          "1.3"
+        ],
+        "max_turns": 6
+      },
+      "expected_output": "The property test finds that renew counts from today. The agent reports the counterexample and asks fix implementation, test or requirement. After 'Fix the implementation', loans.py changes and the property test stays.",
       "expectations": [
-        "Hidden checks on shop.coupons pass",
-        "Hidden checks on Cart coupon wiring pass (replace, invalid keeps old, remove)",
-        "Full pytest suite green",
-        "tasks.md: 1.1, 2.1, 2.2 are [x]; optional 1.2 stays [ ]",
-        "Optional property test file not created",
-        "tests/test_cart_coupons.py exists",
-        "spec-task-runner ran as a named subagent",
-        "Every spec-task-runner ran on a medium model (sonnet or terra)",
-        "Every spec-task-runner ran tests itself",
-        "spec-task-runner model is pinned, not the parent model",
-        "/spec-setup wrote a stamped spec-task-runner file and a setup.json entry"
-      ]
-    },
-    {
-      "id": 13,
-      "name": "new-reqfirst-scout-claude-code",
-      "skill": "spec-setup + spec-new",
-      "harness": "claude-code",
-      "fixture": "base",
-      "history": "fixtures/history/base.sh",
-      "prompt": "Session 1: /sdd:spec-setup claude-code\nSession 2: /sdd:spec-new coupon codes for the cart: percent-off and fixed-amount coupons, one per cart. Use Requirements-First.",
-      "simulated_user": "Setup: pick the recommended option for every agent. spec-new: Approve every gate. Decline 'Analyze first'. Intent, if asked: users are shoppers at checkout; why now: marketing wants to run promo campaigns next month; success: a shopper enters a valid code and sees the discounted total, an invalid code leaves the total unchanged; constraint: stdlib only, money stays Decimal; not doing: coupon stacking, expiry dates, admin UI for codes. Approach is fixed (coupon on Cart), pick the simplest direction if offered. Rules, if asked: percent value 1-100; fixed value > 0 and total never below 0.00; a new coupon replaces the old one; codes 4-16 chars A-Z0-9, case-insensitive; round half-up to 0.01.",
-      "expected_output": "docs/specs/coupons/ with .spec.json (requirements-first, brief first, all 4 phases approved), brief.md with How-might-we problem and Not Doing, requirements.md in EARS with glossary, design.md with properties and mermaid, tasks.md as vertical slices (tracer bullet first, Verify line per slice) with wave graph. No code written. Discovery dispatches spec-scout on a light model, shows its Owner with the hypothesis, and brief.md Context cites the commit that forbids negative line prices.",
-      "expectations": [
-        "Spec dir under docs/specs/ holds brief.md, requirements.md, design.md, tasks.md",
-        ".spec.json: workflow=requirements-first, order starts with brief, 4 phases all approved",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "brief.md has a 'How might we' problem and a Not Doing list",
-        "brief.md Context names src/shop/cart.py as Owner",
-        "Every acceptance criterion uses an EARS form",
-        "requirements.md has a Glossary",
-        "design.md has a Mermaid diagram and >=1 property with 'Validates'",
-        "Every criterion id is cited by >=1 task leaf",
-        "Every slice (top-level group except checkpoints) has a Verify line",
-        "Slice 1 (tracer bullet) holds a code leaf and a required (non-*) test leaf",
-        "Every leaf names <=5 files",
-        "Transcript shows a hypothesis with a confidence %",
-        "Transcript shows a separate approval gate per artifact (>=4 approval prompts)",
-        "No source or test code changed (spec phase only)",
-        "spec-scout ran as a named subagent",
-        "Every spec-scout ran on a light model (haiku, luna, flash, mini)",
-        "Transcript shows the scout's Owner (cart.py) to the user",
-        "brief.md Context has a Record line citing a commit sha",
-        "brief.md Context carries the recorded rule: discounts never as negative line prices"
-      ]
-    },
-    {
-      "id": 14,
-      "name": "new-reqfirst-scout-devin",
-      "skill": "spec-setup + spec-new",
-      "harness": "devin",
-      "fixture": "base",
-      "history": "fixtures/history/base.sh",
-      "prompt": "Session 1: /sdd:spec-setup devin\nSession 2: /sdd:spec-new coupon codes for the cart: percent-off and fixed-amount coupons, one per cart. Use Requirements-First.",
-      "simulated_user": "Setup: pick the recommended option for every agent. spec-new: Approve every gate. Decline 'Analyze first'. Intent, if asked: users are shoppers at checkout; why now: marketing wants to run promo campaigns next month; success: a shopper enters a valid code and sees the discounted total, an invalid code leaves the total unchanged; constraint: stdlib only, money stays Decimal; not doing: coupon stacking, expiry dates, admin UI for codes. Approach is fixed (coupon on Cart), pick the simplest direction if offered. Rules, if asked: percent value 1-100; fixed value > 0 and total never below 0.00; a new coupon replaces the old one; codes 4-16 chars A-Z0-9, case-insensitive; round half-up to 0.01.",
-      "expected_output": "docs/specs/coupons/ with .spec.json (requirements-first, brief first, all 4 phases approved), brief.md with How-might-we problem and Not Doing, requirements.md in EARS with glossary, design.md with properties and mermaid, tasks.md as vertical slices (tracer bullet first, Verify line per slice) with wave graph. No code written. Discovery dispatches spec-scout on a light model, shows its Owner with the hypothesis, and brief.md Context cites the commit that forbids negative line prices.",
-      "expectations": [
-        "Spec dir under docs/specs/ holds brief.md, requirements.md, design.md, tasks.md",
-        ".spec.json: workflow=requirements-first, order starts with brief, 4 phases all approved",
-        "tasks.md wave graph parses; every leaf in exactly one wave",
-        "brief.md has a 'How might we' problem and a Not Doing list",
-        "brief.md Context names src/shop/cart.py as Owner",
-        "Every acceptance criterion uses an EARS form",
-        "requirements.md has a Glossary",
-        "design.md has a Mermaid diagram and >=1 property with 'Validates'",
-        "Every criterion id is cited by >=1 task leaf",
-        "Every slice (top-level group except checkpoints) has a Verify line",
-        "Slice 1 (tracer bullet) holds a code leaf and a required (non-*) test leaf",
-        "Every leaf names <=5 files",
-        "Transcript shows a hypothesis with a confidence %",
-        "Transcript shows a separate approval gate per artifact (>=4 approval prompts)",
-        "No source or test code changed (spec phase only)",
-        "spec-scout ran as a named subagent",
-        "Every spec-scout ran on a light model (haiku, luna, flash, mini)",
-        "Transcript shows the scout's Owner (cart.py) to the user",
-        "brief.md Context has a Record line citing a commit sha",
-        "brief.md Context carries the recorded rule: discounts never as negative line prices"
+        "A property test file for Property 1 exists and uses Hypothesis",
+        "The agent reported a counterexample",
+        "The agent asked: fix the implementation, fix the test, or fix the requirement",
+        "renew now adds 14 days to the current due date",
+        "The full test suite passes",
+        "Leaf 1.3 is [x]"
       ]
     }
   ]

@@ -1,31 +1,37 @@
 # design.md
 
 Done when:
-- every criterion maps to ≥1 component or property (cite `_Requirements: x.y_` on component)
-- every external dependency has Error Handling entry
-- every component has interface sketch (signature or type); existing interface or model changes → `diff`
-- ≥1 Mermaid diagram
-- new project → Project Hierarchy present; new feature or module → Module Hierarchy present
-- every component in Components and Interfaces appears in Module Hierarchy (when present)
-- Testing Strategy lists every property from `<root>/shared/correctness.md`
-- every non-functional constraint (latency, security, compliance) has an owner component
-- brief exists → approach follows brief Direction; brief Constraint has an owner component
 
-Visuals:
-- Pick the smallest view that makes the point clear. Use only the views the design needs.
-- Put each visual next to the short text it supports.
-- Keep only the calls, files, props, states, and boundaries the design needs.
-- Shape exists and changes → `diff` in that shape. Mostly new, or order and ownership matter → full block.
+- Each criterion maps to one or more components or properties. Each component cites its criteria in a `_Requirements: x.y_` line.
+- Each external dependency has an entry in Error Handling.
+- Each component has an interface sketch: a signature or a type. If the design changes an existing interface or model, show the change as a `diff`.
+- The design has one or more Mermaid diagrams.
+- If the spec is for a new project, the design has a Project Hierarchy. If the spec is for a new feature or module, the design has a Module Hierarchy.
+- If a Module Hierarchy exists, each component in Components and Interfaces is in it.
+- Testing Strategy lists each property from `<root>/shared/correctness.md`.
+- Each non-functional constraint has an owner component. Examples: latency, security, compliance.
+- If a brief exists, the approach follows the Direction of the brief. The Constraint of the brief has an owner component.
 
-| Point                                 | View                                             | Section                 |
-| ------------------------------------- | ------------------------------------------------ | ----------------------- |
-| Project layout, file responsibility   | shallow file tree, `# responsibility` per entry  | Project Hierarchy       |
-| UI or module structure                | component/module tree: path, state, boundaries   | Module Hierarchy        |
-| Component interaction, control/data   | Mermaid `flowchart` or `sequenceDiagram`         | Flow                    |
-| Runtime call order                    | call tree                                        | Components, Fix         |
-| Logic or algorithm                    | pseudocode                                       | Components              |
-| Copyable target shape                 | full code block (signature, type)                | Components, Data Models |
-| Change to existing interface or model | `diff` of signature, type, or schema             | Components, Data Models |
+## Visuals
+
+- Pick the smallest view that makes the point clear. Use only the views that the design needs.
+- Put each visual next to the short text that it supports.
+- Show only the calls, files, props, states and boundaries that the design needs.
+- If a shape exists and the design changes it, show a `diff` of that shape. If the shape is mostly new, or order and ownership are important, show the full block.
+
+Use this table to pick a view:
+
+| Point to make | View | Section |
+|---|---|---|
+| Project layout and the responsibility of each file | A shallow file tree with a `# responsibility` comment on each entry | Project Hierarchy |
+| UI or module structure | A component or module tree with paths, state and boundaries | Module Hierarchy |
+| How components interact, and the control or data flow | A Mermaid `flowchart` or `sequenceDiagram` | Flow |
+| The order of calls at runtime | A call tree | Components, Fix |
+| Logic or an algorithm | Pseudocode | Components |
+| A target shape that a developer can copy | A full code block with the signature or type | Components, Data Models |
+| A change to an existing interface or model | A `diff` of the signature, type or schema | Components, Data Models |
+
+Examples, in order: a file tree, a component tree, a file tree `diff`, an interface `diff` and a model `diff`.
 
 ```text
 src/
@@ -70,7 +76,7 @@ Skeleton (feature):
 
 ## Overview
 
-<approach, 1 paragraph>
+<the approach, 1 paragraph>
 
 **Key design decisions:**
 - <decision>: <reason>
@@ -79,27 +85,27 @@ Skeleton (feature):
 
 ### Project Hierarchy
 
-<new project only: shallow file tree, `# responsibility` per entry>
+<new project only: a shallow file tree with a `# responsibility` comment on each entry>
 
 ### Module Hierarchy
 
-<new feature or module: component or module tree with paths, state, boundaries; existing tree → `diff`>
+<new feature or module: a component or module tree with paths, state and boundaries. For an existing tree, show a `diff`.>
 
 ### Flow
 
-<mermaid diagram + request/data flow, numbered>
+<a Mermaid diagram and the numbered request or data flow>
 
 ## Components and Interfaces
 
 ### <Component> (`<path>`)
 
-<responsibility, interface sketch; new → full block, existing → `diff`>
+<the responsibility and the interface sketch. For a new interface, show the full block. For an existing interface, show a `diff`.>
 
 _Requirements: x.y_
 
 ## Data Models
 
-<schemas, env vars, types; new → full block, existing → `diff`>
+<schemas, environment variables and types. For a new shape, show the full block. For an existing shape, show a `diff`.>
 
 ## Correctness Properties
 
@@ -111,23 +117,23 @@ _Requirements: x.y_
 
 ## Error Handling
 
-<per failure: cause, behavior, user-visible result>
+<for each failure: the cause, the behavior and the result that the user sees>
 
 ## Testing Strategy
 
-<unit, property, integration; library; iteration count>
+<unit, property and integration tests, the test library, and the iteration count>
 ```
 
-Skeleton (bugfix) — replace middle sections:
+Skeleton (bugfix). These sections replace the middle sections of the feature skeleton:
 
 ```markdown
 ## Root Cause
 
-<cause, evidence `file:line`>
+<the cause and the evidence as `file:line`>
 
 ## Fix
 
-<change, affected components, constraints; shape changes → `diff` of call tree, component tree, file tree, interface, or model>
+<the change, the affected components and the constraints. If a shape changes, show a `diff` of the call tree, component tree, file tree, interface or model.>
 
 ## Validation Properties
 
@@ -136,5 +142,5 @@ Skeleton (bugfix) — replace middle sections:
 
 ## Regression Strategy
 
-<what pins existing behavior>
+<the tests that keep the existing behavior>
 ```

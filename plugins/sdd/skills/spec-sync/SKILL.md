@@ -1,32 +1,49 @@
 ---
 name: spec-sync
-description: "Sync tasks.md with edited requirements/design and with work already in the codebase."
+description: "Make tasks.md agree with the edited requirements or design, and with code that already exists."
 argument-hint: "<spec-name>"
 disable-model-invocation: true
 triggers: [user]
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash, AskUserQuestion
 ---
 
-Harness rules: `<root>/shared/harness.md`. `<root>` = two levels above this file's directory. Read the rules first.
-Path of this file unknown → find `<root>`: the directory that holds `skills/spec-sync/SKILL.md` and `shared/harness.md`.
+Read the harness rules in `<root>/shared/harness.md` before you do other work. `<root>` is two levels above the folder of this file.
+If you do not know the path of this file, find `<root>`. It is the folder that holds `skills/spec-sync/SKILL.md` and `shared/harness.md`.
 
-Spec: $ARGUMENTS. No name → list `docs/specs/*`, ask which.
+Spec: $ARGUMENTS. If the user gives no name, list the folders in `docs/specs/` and ask which spec to use.
 
-Upstream artifact leads, downstream follows. Flow = `order` in `.spec.json` (`<root>/shared/state.md`):
+The upstream artifact leads, and the downstream artifact follows. The flow is the `order` field in `.spec.json` (see `<root>/shared/state.md`):
 
-- Requirements-First, Quick Plan: brief → requirements → design → tasks
-- Design-First: brief → design → requirements → tasks
-- Bugfix: bugfix → design → tasks
+- Requirements-First and Quick Plan: brief, requirements, design, tasks.
+- Design-First: brief, design, requirements, tasks.
+- Bugfix: bugfix, design, tasks.
 
 ## Steps
 
-1. Load. Read `.spec.json` + every artifact in `order`. List `stale` phases.
-2. Upstream first. Every stale phase before `tasks`, in `order` → propose refinement of that artifact from the one above it, gate (`<root>/shared/gate.md`), before tasks.
-   - Done when: no stale phase upstream of `tasks`.
-3. Coverage. Build matrix: criterion ids ↔ `_Requirements:_` refs ↔ design components.
-   - Done when: every criterion, ref, component classified: covered | uncovered | orphan.
-4. Evidence. For every unchecked leaf: files named exist? symbols exported? tests exist and pass (run those files only)? Classify `done` (all three) | `partial` | `todo`. Cite path per verdict.
-   - Done when: every unchecked leaf classified with evidence.
-5. Propose. Table: add leaf (uncovered criterion), edit leaf, remove leaf (orphan), tick leaf (`done`). Show diff. Ask: Apply all | Pick | Cancel.
-6. Apply. Keep ticked leaves, user-edited text, `*` marks. New leaf joins the slice whose behavior it extends; new behavior → new slice. Rebuild graph for changed leaves. Slice, sizing, wave rules: `<root>/shared/artifacts/tasks.md`. Set `tasks` phase `approved`.
-   - Done when: every criterion covered by ≥1 leaf or user declined; every leaf in exactly one wave.
+1. **Read the spec.** Read `.spec.json` and each artifact in `order`. List the `stale` phases.
+2. **Fix the upstream phases first.** For each `stale` phase before `tasks`, in `order`, do these steps:
+   1. Propose changes to its artifact so that it agrees with the artifact above it.
+   2. Run the gate per `<root>/shared/gate.md`.
+   - Do this before you change the tasks.
+   - Done when: no phase before `tasks` is `stale`.
+3. **Build the coverage matrix.** Map the criterion ids to the `_Requirements:_` references and to the design components.
+   - Done when: each criterion, reference and component has one class: covered, uncovered or orphan.
+4. **Find the evidence.** For each leaf that is not marked done, check three things:
+   1. Do the files that the leaf names exist?
+   2. Does the code export the symbols?
+   3. Do the tests exist, and do they pass? Run only those test files.
+   - If all three are true, the leaf is `done`. If only some are true, the leaf is `partial`. If none are true, the leaf is `todo`.
+   - Cite a path for each verdict.
+   - Done when: each leaf that is not done has a class and evidence.
+5. **Propose the changes.** Show a table of the changes:
+   - Add a leaf for each uncovered criterion.
+   - Edit a leaf that does not agree with the artifacts.
+   - Remove each orphan leaf.
+   - Mark each `done` leaf with `[x]`.
+   - Show the diff. Ask: Apply all | Pick | Cancel.
+6. **Apply the changes.**
+   - Keep the leaves marked `[x]`, the text that the user edited, and the `*` marks.
+   - Put a new leaf in the slice whose behavior it extends. If the leaf adds a new behavior, make a new slice.
+   - Build the graph again for the changed leaves. The slice, sizing and wave rules are in `<root>/shared/artifacts/tasks.md`.
+   - Set the `tasks` phase to `approved`.
+   - Done when: one or more leaves cover each criterion, or the user declined the change. Each leaf is in exactly one wave.

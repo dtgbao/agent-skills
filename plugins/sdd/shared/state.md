@@ -1,6 +1,6 @@
 # Spec state
 
-Spec dir: `docs/specs/<name>/`. State file: `docs/specs/<name>/.spec.json`.
+The spec folder is `docs/specs/<name>/`. The state file is `docs/specs/<name>/.spec.json`.
 
 ```json
 {
@@ -11,11 +11,37 @@ Spec dir: `docs/specs/<name>/`. State file: `docs/specs/<name>/.spec.json`.
 }
 ```
 
-- `order`: requirements-first, quick-plan → `brief, requirements, design, tasks`. design-first → `brief, design, requirements, tasks`. bugfix → `requirements, design, tasks`.
-- `phases`: one key per `order` entry.
-- Phase files: `brief` → `brief.md`. `requirements` → `requirements.md`, or `bugfix.md` when workflow = bugfix. `design` → `design.md`. `tasks` → `tasks.md`.
-- Spec with no `brief` phase → brief rules do not apply.
-- Phase values: `pending` → `draft` → `approved`. `stale` = upstream edited after approval.
-- `workflow` fixed for spec life. Change needed → new spec, copy content.
-- Edit approved artifact → every later phase in `order` becomes `stale`. `/spec-sync` clears `stale`.
-- Writers: spec skills only. Agents read.
+## Order
+
+The `order` field lists the phases in the sequence that the workflow writes them:
+
+| Workflow | `order` |
+|---|---|
+| `requirements-first` | `brief, requirements, design, tasks` |
+| `quick-plan` | `brief, requirements, design, tasks` |
+| `design-first` | `brief, design, requirements, tasks` |
+| `bugfix` | `requirements, design, tasks` |
+
+`phases` has one key for each entry in `order`.
+
+## Phase files
+
+| Phase | File |
+|---|---|
+| `brief` | `brief.md` |
+| `requirements` | `requirements.md`. If the workflow is `bugfix`, the file is `bugfix.md`. |
+| `design` | `design.md` |
+| `tasks` | `tasks.md` |
+
+If a spec has no `brief` phase, the brief rules do not apply to it.
+
+## Phase values
+
+- A phase starts as `pending`. It becomes `draft` when a skill writes the artifact. It becomes `approved` when the user approves it at the gate.
+- `stale` means that someone changed an upstream artifact after the user approved this phase.
+- If you edit an approved artifact, set every later phase in `order` to `stale`. Only `/spec-sync` clears `stale`.
+
+## Rules
+
+- The `workflow` value does not change during the life of the spec. If the user needs a different workflow, make a new spec and copy the content.
+- Only the spec skills write `.spec.json`. Agents only read it.

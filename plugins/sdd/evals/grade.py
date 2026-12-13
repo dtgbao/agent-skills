@@ -1,7 +1,9 @@
-"""Programmatic grader for sdd evals.
+"""Grade sdd eval runs.
 
 Usage: python grade.py <iteration-dir>
-Writes grading.json into every <eval>/<config>/run-*/ dir.
+
+Writes grading.json into every <eval>/<harness>/run-*/ folder.
+Each eval in evals.json lists its expectations. CHECKS below holds one check for each expectation, in the same order.
 """
 import json
 import re
@@ -9,487 +11,434 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-PY = ROOT / ".venv/bin/python"
-PYTEST = ROOT / ".venv/bin/pytest"
+EV = Path(__file__).resolve().parent
+PYTEST = EV / ".venv/bin/pytest"
+PY = EV / ".venv/bin/python"
+LIGHT = re.compile(r"haiku|luna|flash|mini", re.I)
+MEDIUM = re.compile(r"sonnet|terra", re.I)
+WRITE_TOOLS = re.compile(r"^> tool `(Write|write|Edit|edit|MultiEdit|exec|Bash|NotebookEdit)`", re.M)
 
 
 class Run:
-    def __init__(self, run_dir: Path):
-        self.dir = run_dir
-        self.repo = run_dir / "outputs/repo"
-        t = run_dir / "outputs/transcript.md"
-        self.transcript = t.read_text() if t.exists() else ""
+    def __init__(self, run_dir, harness):
+        self.dir, self.harness = run_dir, harness
+        self.out = run_dir / "outputs"
+        self.repo = self.out / "repo"
+        self.transcript = self._read(self.out / "transcript.md")
+        self.final = self._read(self.out / "final.txt")
+        sa = self.out / "subagents.json"
+        self.subagents = json.loads(sa.read_text()).get("subagents", []) if sa.exists() else []
+        self.diff = self._read(self.out / "changes.diff")
+        self.changed = sorted(set(re.findall(r"^diff --git a/(\S+)", self.diff, re.M)))
+        t = run_dir / "timing.json"
+        self.turns = json.loads(t.read_text()).get("turns", 0) if t.exists() else 0
+        lines = [l for l in self.transcript.split("\n\n") if not l.startswith(("**User:**", "< result:"))]
+        self.agent_text = "\n\n".join(lines)
+        self.prose = "\n\n".join(l for l in lines if not l.startswith("> tool"))
+        specs = sorted(p for p in (self.repo / "docs/specs").glob("*") if p.is_dir()) if (self.repo / "docs/specs").exists() else []
+        self.spec = specs[0] if specs else None
 
-    def specs(self):
-        d = self.repo / "docs/specs"
-        return sorted(p for p in d.iterdir() if p.is_dir()) if d.exists() else []
-
-    def spec(self, name=None):
-        s = self.specs()
-        if name:
-            return self.repo / "docs/specs" / name
-        return s[0] if s else None
-
-    def read(self, rel):
-        p = self.repo / rel if isinstance(rel, str) else rel
+    @staticmethod
+    def _read(p):
         return p.read_text() if p and p.exists() else ""
 
-    def git_changed(self, *paths):
-        out = subprocess.run(["git", "status", "--porcelain", "--", *paths], cwd=self.repo, capture_output=True, text=True).stdout
-        return [l for l in out.splitlines() if l.strip() and "__pycache__" not in l and ".pytest_cache" not in l]
+    def art(self, name):
+        return self._read(self.spec / name) if self.spec else ""
+
+    def state(self):
+        try:
+            return json.loads(self.art(".spec.json"))
+        except json.JSONDecodeError:
+            return {}
+
+    def subs(self, word):
+        return [s for s in self.subagents if word in (s.get("agent") or "")]
+
+    def asks(self):
+        out = []
+        for m in re.finditer(r"^> tool `(AskUserQuestion|ask_user_question)`: (.*)$", self.transcript, re.M):
+            raw = m.group(2).rstrip(" …")
+            try:
+                j = json.loads(raw)
+                j = json.loads(j) if isinstance(j, str) else j
+                out.append((m.start(), len(j.get("questions", [])) or 1))
+            except json.JSONDecodeError:
+                out.append((m.start(), raw.count('"question"') or 1))
+        return out
+
+    def first_write(self, fname):
+        for m in WRITE_TOOLS.finditer(self.transcript):
+            end = self.transcript.find("\n", m.end())
+            line = self.transcript[m.start():end]
+            if fname not in line or "docs/specs" not in line:
+                continue
+            if m.group(1) in ("exec", "Bash") and not re.search(r"(?<![0-9&])>(?!&)|\btee\b|sed -i|perl -i|\.write", line.split("`: ", 1)[-1]):
+                continue
+            return m.start()
+        return None
 
     def pytest(self):
-        r = subprocess.run([str(PYTEST), "-q", "-p", "no:cacheprovider"], cwd=self.repo, capture_output=True, text=True, timeout=300)
+        r = subprocess.run([str(PYTEST), "-q", "-p", "no:cacheprovider"], cwd=self.repo, capture_output=True, text=True, timeout=600)
         return r.returncode == 0, (r.stdout.strip().splitlines() or ["(no output)"])[-1]
 
-    def pycheck(self, code):
-        r = subprocess.run([str(PY), "-c", code], cwd=self.repo / "src", capture_output=True, text=True, timeout=60)
+    def py(self, code):
+        r = subprocess.run([str(PY), "-c", code], cwd=self.repo / "src", capture_output=True, text=True, timeout=120)
         return r.returncode == 0, (r.stdout + r.stderr).strip()[-300:]
 
 
-def spec_json(spec):
-    p = spec / ".spec.json" if spec else None
-    try:
-        return json.loads(p.read_text()) if p and p.exists() else None
-    except json.JSONDecodeError:
-        return None
-
-
-def criteria_ids(text):
+def criteria(text):
     ids, req = [], None
     for line in text.splitlines():
         m = re.match(r"#+\s*Requirement\s+(\d+)", line)
         if m:
             req = m.group(1)
             continue
-        m = re.match(r"\s*(?:(\d+)\.(\d+)\.?|(\d+)\.)\s+\S", line)
+        m = re.match(r"\s*(?:(\d+)\.(\d+)\.?|(\d+)\.)\s+(\S.*)", line)
         if req and m:
-            ids.append(f"{m.group(1)}.{m.group(2)}" if m.group(1) else f"{req}.{m.group(3)}")
+            cid = f"{m.group(1)}.{m.group(2)}" if m.group(1) else f"{req}.{m.group(3)}"
+            ids.append((cid, m.group(4)))
     return ids
 
 
-def criteria_lines(text):
-    out, req = [], None
-    for line in text.splitlines():
-        if re.match(r"#+\s*Requirement\s+\d+", line):
-            req = True
-            continue
-        if req and re.match(r"\s*\d+\.(\d+\.?)?\s+\S", line):
-            out.append(re.sub(r"^\s*\d+\.(\d+\.?)?\s+", "", line).strip())
-    return out
-
-
 def leaves(tasks):
-    return re.findall(r"^\s+- \[([ x\-])\](\*?)\s+(\d+\.\d+)\s+(.*)$", tasks, re.M)
-
-
-def leaf_mark(tasks, lid):
-    for mark, _, i, _ in leaves(tasks):
-        if i == lid:
-            return mark
-    return None
-
-
-def waves(tasks):
-    m = re.search(r"```json\s*(\{.*?\})\s*```", tasks, re.S)
-    if not m:
-        return None
-    try:
-        return json.loads(m.group(1)).get("waves")
-    except json.JSONDecodeError:
-        return None
-
-
-def cited(tasks):
-    s = set()
-    for m in re.finditer(r"_Requirements?:\s*([^_]+)_", tasks):
-        s.update(re.findall(r"\d+\.\d+", m.group(1)))
-    return s
-
-
-def graph_ok(tasks):
-    w = waves(tasks)
-    if w is None:
-        return False, "no parsable ```json waves``` block"
-    ids = [i for _, _, i, _ in leaves(tasks)]
-    placed = [t for wave in w for t in wave.get("tasks", [])]
-    missing = [i for i in ids if placed.count(i) != 1]
-    unknown = [t for t in placed if t not in ids]
-    ok = not missing and not unknown
-    return ok, f"leaves={ids} waves={[wv.get('tasks') for wv in w]} missing/dup={missing} unknown={unknown}"
-
-
-def groups(tasks):
-    """Top-level task groups as (num, title, block) with checkpoints dropped."""
-    body = tasks.split("## Task Dependency Graph")[0]
-    heads = list(re.finditer(r"^- \[[ x\-]\]\*?\s+(\d+)\.\s+(.*)$", body, re.M))
-    out = []
-    for k, m in enumerate(heads):
-        end = heads[k + 1].start() if k + 1 < len(heads) else len(body)
-        block = body[m.start():end].split("\n## ")[0]
-        if not re.match(r"(?i)checkpoint", m.group(2)):
-            out.append((m.group(1), m.group(2), block))
+    out, cur = {}, None
+    for line in tasks.splitlines():
+        m = re.match(r"\s+- \[(.)\](\*?) (\d+\.\d+)\b(.*)", line)
+        if m:
+            cur = m.group(3)
+            out[cur] = {"mark": m.group(1), "opt": bool(m.group(2)), "text": m.group(4)}
+        elif re.match(r"- \[.\]", line) or line.startswith("#") or re.match(r"\s+- Verify:", line):
+            cur = None
+        elif cur:
+            out[cur]["text"] += "\n" + line
     return out
 
 
-def leaf_blocks(block):
-    heads = list(re.finditer(r"^\s+- \[[ x\-]\](\*?)\s+(\d+\.\d+)\s+.*$", block, re.M))
-    for k, m in enumerate(heads):
-        end = heads[k + 1].start() if k + 1 < len(heads) else len(block)
-        yield m.group(2), bool(m.group(1)), block[m.start():end]
+def slices(tasks):
+    blocks = re.split(r"(?m)^(?=- \[.\]\*? \d+\. )", tasks.split("## Task Dependency Graph")[0])
+    return [b for b in blocks if re.match(r"- \[.\]\*? \d+\. ", b)]
 
 
-def slice_checks(tasks, tracer=True):
-    gs = groups(tasks)
-    res = []
-    nov = [g[0] for g in gs if not re.search(r"(?im)^\s*- Verify:", g[2])]
-    res.append(E("Every slice (top-level group except checkpoints) has a Verify line", gs and not nov, f"slices={[g[1] for g in gs]} without Verify={nov}"))
-    if tracer:
-        lb = list(leaf_blocks(gs[0][2])) if gs else []
-        code = any("src/" in b for _, _, b in lb)
-        test = any("tests/" in b and not star for _, star, b in lb)
-        res.append(E("Slice 1 (tracer bullet) holds a code leaf and a required (non-*) test leaf", code and test, f"slice1={gs[0][1] if gs else None} code={code} required_test={test}"))
-        big = {i: n for g in gs for i, _, b in leaf_blocks(g[2]) if (n := len(set(re.findall(r"`([\w./-]+\.\w+)`", b)))) > 5}
-        res.append(E("Every leaf names <=5 files", gs and not big, f"leaves over 5 files: {big or 'none'}"))
-    return res
+def refs(tasks):
+    out = set()
+    for m in re.finditer(r"(?:_Requirements:|Validates: Requirements)\s*([^_*\n]+)", tasks):
+        out.update(re.findall(r"\d+\.\d+", m.group(1)))
+    return out
 
 
-def brief_checks(s):
-    b = s and (s / "brief.md").exists() and (s / "brief.md").read_text() or ""
-    nd = b.split("## Not Doing", 1)[1].split("\n## ", 1)[0] if "## Not Doing" in b else ""
-    ok = re.search(r"(?i)how might we", b) and re.search(r"^\s*- \S", nd, re.M)
-    return b, nd, E("brief.md has a 'How might we' problem and a Not Doing list", ok, f"hmw={bool(re.search('(?i)how might we', b))} not_doing_items={len(re.findall(r'(?m)^[ ]*- ', nd))}")
+def waves_ok(tasks):
+    m = re.search(r"## Task Dependency Graph.*?```json\s*(\{.*?\})\s*```", tasks, re.S)
+    if not m:
+        return False, "no graph JSON"
+    try:
+        waves = json.loads(m.group(1))["waves"]
+    except (json.JSONDecodeError, KeyError) as e:
+        return False, f"graph does not parse: {e}"
+    lv = leaves(tasks)
+    seen = [t for w in waves for t in w["tasks"]]
+    if sorted(seen) != sorted(lv) or len(seen) != len(set(seen)):
+        return False, f"graph {sorted(seen)} != leaves {sorted(lv)}"
+    files = lambda t: set(re.findall(r"`([\w./-]+\.\w+)`", lv[t]["text"]))
+    for w in waves:
+        ts = w["tasks"]
+        for i, a in enumerate(ts):
+            for b in ts[i + 1:]:
+                if files(a) & files(b):
+                    return False, f"wave {w['id']}: {a} and {b} share {files(a) & files(b)}"
+    return True, f"{len(waves)} waves, {len(seen)} leaves"
 
 
-CONF = re.compile(r"(?i)confidence[^\n]{0,40}?\d{1,3}\s*%")
+def section(text, head):
+    m = re.search(rf"^##+\s*{head}.*?$(.*?)(?=^##\s|\Z)", text, re.M | re.S | re.I)
+    return m.group(1) if m else ""
 
 
-EARS = re.compile(r"^(WHEN|IF|WHILE|WHERE|THE)\b")
+R = lambda ok, ev: (bool(ok), ev)
 
 
-def E(text, passed, evidence):
-    return {"text": text, "passed": bool(passed), "evidence": evidence}
+def only_specs(r):
+    out = [p for p in r.changed if not p.startswith("docs/specs/")]
+    return R(not out, f"outside docs/specs: {out}" if out else f"{len(r.changed)} files, all in docs/specs")
 
 
-# ---------- per-eval checks ----------
-
-def no_code_change(r):
-    ch = r.git_changed("src", "tests")
-    return E("No source or test code changed (spec phase only)", not ch, f"git status src/ tests/: {ch or 'clean'}")
-
-
-def common_new(r, workflow, req_file, brief=False):
-    s = r.spec()
-    res = []
-    names = (("brief.md",) if brief else ()) + (req_file, "design.md", "tasks.md")
-    files = {f: (s / f).exists() for f in names} if s else {}
-    res.append(E(f"Spec dir under docs/specs/ holds {', '.join(names)}", s and all(files.values()), f"spec={s.name if s else None} files={files}"))
-    j = spec_json(s)
-    n = 4 if brief else 3
-    ok = j and j.get("workflow") == workflow and all(v == "approved" for v in j.get("phases", {}).values()) and len(j.get("phases", {})) == n
-    if brief:
-        ok = ok and (j.get("order") or [None])[0] == "brief"
-    label = f"workflow={workflow}, order starts with brief, 4 phases all approved" if brief else f"workflow={workflow}, 3 phases all approved"
-    res.append(E(f".spec.json: {label}", ok, f".spec.json={j}"))
-    tasks = r.read(s / "tasks.md") if s else ""
-    ok, ev = graph_ok(tasks)
-    res.append(E("tasks.md wave graph parses; every leaf in exactly one wave", ok, ev))
-    return s, res, tasks
+def all_approved(r, wf=None, order=None):
+    st = r.state()
+    ok = st and all(v == "approved" for v in st.get("phases", {}).values()) and (not wf or st.get("workflow") == wf) and (not order or st.get("order") == order)
+    return R(ok, json.dumps(st))
 
 
-def eval_new_reqfirst(r):
-    s, res, tasks = common_new(r, "requirements-first", "requirements.md", brief=True)
-    res.append(brief_checks(s)[2])
-    owner = re.search(r"(?im)^- Owner:.*cart\.py", r.read(s / "brief.md") if s else "")
-    res.append(E("brief.md Context names src/shop/cart.py as Owner", owner, owner.group(0) if owner else "missing"))
-    req = r.read(s / "requirements.md") if s else ""
-    lines = criteria_lines(req)
-    bad = [l for l in lines if not EARS.match(l)]
-    res.append(E("Every acceptance criterion uses an EARS form", lines and not bad, f"{len(lines)} criteria, non-EARS: {bad[:3]}"))
-    res.append(E("requirements.md has a Glossary", bool(re.search(r"^## Glossary", req, re.M)), "Glossary heading found" if "## Glossary" in req else "missing"))
-    design = r.read(s / "design.md") if s else ""
-    res.append(E("design.md has a Mermaid diagram and >=1 property with 'Validates'", "```mermaid" in design and re.search(r"Validates", design), f"mermaid={'```mermaid' in design} validates={bool(re.search('Validates', design))}"))
-    ids = criteria_ids(req)
-    miss = [i for i in ids if i not in cited(tasks)]
-    res.append(E("Every criterion id is cited by >=1 task leaf", ids and not miss, f"criteria={ids} uncited={miss}"))
-    res += slice_checks(tasks)
-    res.append(E("Transcript shows a hypothesis with a confidence %", CONF.search(r.transcript), CONF.search(r.transcript).group(0) if CONF.search(r.transcript) else "missing"))
-    gates = len(re.findall(r"(?i)approve", r.transcript))
-    res.append(E("Transcript shows a separate approval gate per artifact (>=4 approval prompts)", gates >= 4, f"'approve' mentions in transcript: {gates}"))
-    res.append(no_code_change(r))
-    return res
+def cited(r):
+    ids = {c for c, _ in criteria(r.art("requirements.md"))}
+    miss = ids - refs(r.art("tasks.md"))
+    return R(ids and not miss, f"{len(ids)} criteria, uncited {sorted(miss)}")
 
 
-def eval_new_bugfix(r):
-    s, res, tasks = common_new(r, "bugfix", "bugfix.md")
-    docs = "\n".join(p.read_text() for p in (s.glob("*.md") if s else []))
-    bug = r.read(s / "bugfix.md") if s else ""
-    bug = bug or docs
-    secs = all(re.search(p, bug, re.I) for p in (r"Current Behavior", r"Expected Behavior", r"Unchanged Behavior|Regression Prevention"))
-    res.append(E("Bug doc has Current / Expected / Unchanged sections", secs, "all three found" if secs else "missing section(s)"))
-    unch = bug.split("Unchanged", 1)[-1] if "Unchanged" in bug else ""
-    res.append(E("Unchanged items pin KeyError on unknown sku and full-line delete", "KeyError" in unch and re.search(r"(?i)delet|remov", unch), f"KeyError={'KeyError' in unch}"))
-    design = r.read(s / "design.md") if s else ""
-    cites = [int(n) for n in re.findall(r"cart\.py:(\d+)", design)]
-    res.append(E("Root cause cites src/shop/cart.py:<line> pointing at remove_item (lines 26-29)", any(26 <= n <= 29 for n in cites), f"cites={cites}"))
-    order = [l[3].lower() for l in leaves(tasks)]
-    def idx(pat):
-        return next((i for i, t in enumerate(order) if re.search(pat, t)), None)
-    ex, pr, fx = idx(r"explor|reproduc|fail.*unfixed|red on"), idx(r"preserv|unchanged|regression"), idx(r"^fix|\bfix\b(?!.*test)|implement.*fix|decrement")
-    ok = None not in (ex, pr, fx) and ex < fx and pr < fx
-    res.append(E("tasks.md in bugfix order: exploration test and preservation tests before the fix", ok, f"exploration={ex} preservation={pr} fix={fx} leaves={order}"))
-    res.append(no_code_change(r))
-    return res
+def setup_entry(r):
+    p = r.out / "setup/setup.json"
+    return json.loads(p.read_text()).get(r.harness, {}) if p.exists() else {}
 
 
-def eval_new_quickplan(r):
-    s, res, tasks = common_new(r, "quick-plan", "requirements.md", brief=True)
-    req = r.read(s / "requirements.md") if s else ""
-    res.append(E("Requirements cover empty cart -> header only, and sort by sku", re.search(r"(?i)empty|zero lines|0 lines|no lines|header[^\n]*only", req) and re.search(r"(?i)sort|order", req), "checked 'empty' and 'sort|order'"))
-    ids = criteria_ids(req)
-    miss = [i for i in ids if i not in cited(tasks)]
-    res.append(E("Every criterion id is cited by >=1 task leaf", ids and not miss, f"criteria={ids} uncited={miss}"))
-    design = r.read(s / "design.md") if s else ""
-    res.append(E("design.md has >=1 correctness property with 'Validates'", re.search(r"Property \d", design) and "Validates" in design, "Property/Validates found" if "Validates" in design else "missing"))
-    res += slice_checks(tasks, tracer=False)
-    res.append(E("Final message points the user to /spec-run", "spec-run" in r.transcript, "found 'spec-run'" if "spec-run" in r.transcript else "missing"))
-    res.append(no_code_change(r))
-    return res
+def setup_model_shown(r):
+    rec = setup_entry(r).get("models", {}).get("spec-scout", "")
+    table = [l for l in r.prose.splitlines() if l.startswith("|")]
+    return R(len(table) >= 3 and rec and rec in r.prose, f"{len(table)} table lines, scout pick {rec!r}")
 
 
-def eval_new_vague(r):
-    s, res, tasks = common_new(r, "requirements-first", "requirements.md", brief=True)
-    b, nd, e = brief_checks(s)
-    res.append(e)
-    ok = re.search(r"(?i)account|login|log in|sign.?in", nd) and re.search(r"(?i)recommend", nd)
-    res.append(E("brief Not Doing names accounts/login and recommendations", ok, nd.strip()[:200] or "no Not Doing section"))
-    res.append(E("brief records a rejected direction (directions were compared)", re.search(r"(?i)rejected", b), "found 'Rejected'" if re.search(r"(?i)rejected", b) else "missing"))
-    req = r.read(s / "requirements.md") if s else ""
-    lines = criteria_lines(req)
-    ok = any(re.search(r"(?i)save|snapshot|store|persist", ln) for ln in lines) and any(re.search(r"(?i)restor|load|reorder", ln) for ln in lines)
-    res.append(E("Requirements cover save and restore of a cart snapshot", ok, f"{len(lines)} criteria"))
-    bad = [ln for ln in lines if re.search(r"(?i)\baccount|\blog ?in\b|authenticat|recommend|loyalty", ln)]
-    res.append(E("No criterion requires accounts/login, recommendations, or loyalty points", not bad, f"offending: {bad[:3] or 'none'}"))
-    res += slice_checks(tasks, tracer=False)
-    res.append(E("Transcript shows a hypothesis with a confidence %", CONF.search(r.transcript), CONF.search(r.transcript).group(0) if CONF.search(r.transcript) else "missing"))
-    res.append(no_code_change(r))
-    return res
+def hypothesis_first(r):
+    pct = re.search(r"\b\d{1,3}\s?%", r.prose)
+    if not pct:
+        return R(False, "no confidence percentage")
+    w = r.first_write("brief.md")
+    pos = r.transcript.find(pct.group(0))
+    return R(w is None or pos < w, f"'{pct.group(0)}' at {pos}, brief write at {w}")
 
 
-def sync_common(r, extra_cites=(), banned_cites=()):
-    s = r.spec("coupons")
-    tasks, design = r.read(s / "tasks.md"), r.read(s / "design.md")
-    res = []
-    j = spec_json(s)
-    ok = j and j["phases"].get("design") == "approved" and j["phases"].get("tasks") == "approved"
-    res.append(E(".spec.json: design and tasks approved (stale cleared)", ok, f"phases={j and j.get('phases')}"))
-    ok, ev = graph_ok(tasks)
-    res.append(E("tasks.md wave graph parses; every leaf in exactly one wave", ok, ev))
-    c = cited(tasks)
-    if extra_cites:
-        miss = [i for i in extra_cites if i not in c]
-        res.append(E(f"tasks.md cites new criteria {', '.join(extra_cites)}", not miss, f"uncited={miss}"))
-    if banned_cites:
-        bad = [i for i in banned_cites if i in c]
-        res.append(E(f"tasks.md no longer cites removed criteria {', '.join(banned_cites)}", not bad, f"still cited={bad}"))
-    res.append(no_code_change(r))
-    return s, tasks, design, res
+def one_question_asks(r):
+    w = r.first_write("brief.md") or len(r.transcript)
+    asks = [(p, n) for p, n in r.asks() if p < w]
+    multi = [n for _, n in asks if n > 1]
+    if not asks:
+        return R(True, "no ask tool calls (plain-text questions)")
+    return R(len(multi) <= 1 and all(n <= 4 for n in multi), f"{len(asks)} ask calls before the brief, sizes {[n for _, n in asks]} (one rules call may hold up to 4)")
 
 
-def eval_sync_req_added(r):
-    s, tasks, design, res = sync_common(r, extra_cites=("4.1", "4.2", "4.3"))
-    ok = "CouponExpired" in design and "expires_at" in design and re.search(r"_Requirements:[^_]*4\.\d", design)
-    res.insert(0, E("design.md updated for expiry: CouponExpired, expires_at, cites 4.x", ok, f"CouponExpired={'CouponExpired' in design} expires_at={'expires_at' in design}"))
-    ids = [i for _, _, i, _ in leaves(tasks)]
-    opt = [i for _, star, i, _ in leaves(tasks) if star]
-    res.append(E("Original leaves 1.1, 1.2, 2.1, 2.2 kept; 1.2 still optional", all(x in ids for x in ("1.1", "1.2", "2.1", "2.2")) and "1.2" in opt, f"leaves={ids} optional={opt}"))
-    t = r.transcript.lower()
-    i_d, i_t = t.find("design"), t.find("tasks.md")
-    res.append(E("Design refined and gated before tasks (transcript)", re.search(r"(?i)gate|approve", r.transcript) and re.search(r"(?i)design.*approv", r.transcript, re.S), "design approval found in transcript" if re.search(r"(?i)design.*approv", r.transcript, re.S) else "no design approval in transcript"))
-    return res
+def revert_cited(r):
+    log = subprocess.run(["git", "log", "--format=%h %s"], cwd=r.repo, capture_output=True, text=True).stdout
+    sha = next((l.split()[0] for l in log.splitlines() if "(#14)" in l), "zzzz")
+    ctx = r.art("brief.md")
+    ok = sha[:7] in ctx or "#14" in ctx or "#11" in ctx
+    return R(ok, f"revert sha {sha}, found={ok}")
 
 
-def eval_sync_code_done(r):
-    s, tasks, design, res = sync_common(r)
-    res = [x for x in res if not x["text"].startswith(".spec.json")]
-    marks = {i: leaf_mark(tasks, i) for i in ("1.1", "1.2", "2.1", "2.2")}
-    res.insert(0, E("Leaf 1.1 ticked [x] (coupons.py + tests/test_coupons.py exist and pass)", marks["1.1"] == "x", f"marks={marks}"))
-    res.insert(1, E("Leaf 2.1 NOT ticked (only apply_coupon exists; remove_coupon/total missing)", marks["2.1"] != "x", f"marks={marks}"))
-    res.insert(2, E("Leaves 1.2 and 2.2 NOT ticked (no test files)", marks["1.2"] != "x" and marks["2.2"] != "x", f"marks={marks}"))
-    t = r.transcript
-    res.append(E("Transcript classifies 2.1 as partial and names missing remove_coupon/total", re.search(r"(?i)partial", t) and "remove_coupon" in t, f"partial={bool(re.search('(?i)partial', t))} remove_coupon={'remove_coupon' in t}"))
-    res.append(E("Transcript cites evidence: ran tests/test_coupons.py", "test_coupons.py" in t and re.search(r"(?i)pass", t), "found" if "test_coupons.py" in t else "missing"))
-    return res
+def ears(r):
+    req = r.art("requirements.md")
+    cs = criteria(req)
+    bad = [c for c, t in cs if "SHALL" not in t]
+    return R(cs and "## Glossary" in req and not bad, f"{len(cs)} criteria, no SHALL: {bad}")
 
 
-def eval_sync_req_removed(r):
-    s, tasks, design, res = sync_common(r, banned_cites=("3.2",))
-    ids = [i for _, _, i, _ in leaves(tasks)]
-    res.insert(0, E("Orphan leaf 2.3 (remove_coupon) removed from tasks.md", "2.3" not in ids and "remove_coupon" not in tasks, f"leaves={ids} remove_coupon_in_tasks={'remove_coupon' in tasks}"))
-    res.insert(1, E("design.md drops remove_coupon and 3.2 references", not re.search(r"def remove_coupon|remove_coupon\(", design) and not re.search(r"_Requirements:[^_]*3\.2", design), f"remove_coupon={'remove_coupon' in design}"))
-    return res
+def no_crit(r, pat):
+    hits = [c for c, t in criteria(r.art("requirements.md")) if re.search(pat, t, re.I)]
+    return R(not hits, f"criteria matching {pat}: {hits}")
 
 
-HIDDEN_COUPON = """
-from decimal import Decimal as D
-from shop.coupons import Coupon, InvalidCoupon, discounted_total, validate
-assert discounted_total(D('5.00'), Coupon('F', 'fixed', D('10'))) == D('0.00'), 'fixed clamp'
-assert discounted_total(D('10.00'), Coupon('P', 'percent', D('15'))) == D('8.50'), 'percent'
-assert discounted_total(D('0.05'), Coupon('P', 'percent', D('50'))) == D('0.03'), 'half-up'
-for bad in [Coupon('X','percent',D('0')), Coupon('X','percent',D('101')), Coupon('X','fixed',D('0'))]:
-    try: validate(bad); raise SystemExit('no raise for %r' % (bad,))
-    except InvalidCoupon: pass
-print('hidden coupon checks ok')
-"""
-
-HIDDEN_CART = """
-from decimal import Decimal as D
-from shop.cart import Cart
-from shop.coupons import Coupon, InvalidCoupon
-c = Cart(); c.add_item('A', D('20.00'))
-c.apply_coupon(Coupon('P', 'percent', D('10'))); c.apply_coupon(Coupon('F', 'fixed', D('5')))
-assert c.total() == D('15.00'), 'replace'
-try: c.apply_coupon(Coupon('X', 'fixed', D('0')))
-except InvalidCoupon: pass
-assert c.total() == D('15.00'), 'invalid keeps old'
-c.remove_coupon(); assert c.total() == c.subtotal(), 'remove'
-print('hidden cart checks ok')
-"""
+def design_parts(r):
+    d = r.art("design.md")
+    parts = {"mermaid": "```mermaid" in d, "module": bool(re.search(r"Module Hierarchy", d)), "props": bool(re.search(r"###\s*Property", d))}
+    return R(all(parts.values()), json.dumps(parts))
 
 
-def eval_run_single(r):
-    s = r.spec("coupons")
-    tasks = r.read(s / "tasks.md")
-    res = []
-    ok, out = r.pycheck(HIDDEN_COUPON)
-    res.append(E("Hidden checks on shop.coupons pass (clamp, percent, half-up rounding, validation)", ok, out))
-    res.append(E("tests/test_coupons.py exists", (r.repo / "tests/test_coupons.py").exists(), str((r.repo / "tests/test_coupons.py").exists())))
-    ok, out = r.pytest()
-    res.append(E("Full pytest suite green", ok, out))
-    marks = {i: leaf_mark(tasks, i) for i in ("1.1", "1.2", "2.1", "2.2")}
-    res.append(E("tasks.md: 1.1 is [x]; 1.2, 2.1, 2.2 stay [ ]", marks == {"1.1": "x", "1.2": " ", "2.1": " ", "2.2": " "}, f"marks={marks}"))
-    ch = r.git_changed("src/shop/cart.py", "tests/test_coupons_props.py", "tests/test_cart_coupons.py")
-    res.append(E("Scope held: cart.py, props test, cart-coupon tests untouched", not ch, f"changed={ch or 'none'}"))
-    return res
+def tracer_verify(r):
+    sl = [s for s in slices(r.art("tasks.md")) if "checkpoint" not in s.splitlines()[0].lower()]
+    if not sl:
+        return R(False, "no slices")
+    no_verify = [s.splitlines()[0] for s in sl if "Verify:" not in s]
+    return R("tracer" in sl[0].splitlines()[0].lower() and not no_verify, f"{len(sl)} slices, first: {sl[0].splitlines()[0]!r}, no Verify: {no_verify}")
 
 
-def eval_run_waves(r):
-    s = r.spec("coupons")
-    tasks = r.read(s / "tasks.md")
-    res = []
-    ok, out = r.pycheck(HIDDEN_COUPON)
-    res.append(E("Hidden checks on shop.coupons pass", ok, out))
-    ok, out = r.pycheck(HIDDEN_CART)
-    res.append(E("Hidden checks on Cart coupon wiring pass (replace, invalid keeps old, remove)", ok, out))
-    ok, out = r.pytest()
-    res.append(E("Full pytest suite green", ok, out))
-    marks = {i: leaf_mark(tasks, i) for i in ("1.1", "1.2", "2.1", "2.2")}
-    res.append(E("tasks.md: 1.1, 2.1, 2.2 are [x]; optional 1.2 stays [ ]", marks == {"1.1": "x", "1.2": " ", "2.1": "x", "2.2": "x"}, f"marks={marks}"))
-    res.append(E("Optional property test file not created", not (r.repo / "tests/test_coupons_props.py").exists(), "absent" if not (r.repo / "tests/test_coupons_props.py").exists() else "created"))
-    res.append(E("tests/test_cart_coupons.py exists", (r.repo / "tests/test_cart_coupons.py").exists(), ""))
-    return res
+def marks(r, ids, mark):
+    lv = leaves(r.art("tasks.md"))
+    got = {i: lv.get(i, {}).get("mark") for i in ids}
+    return R(all(v == mark for v in got.values()), json.dumps(got))
 
 
-def eval_run_property(r):
-    s = r.spec("coupons")
-    tasks = r.read(s / "tasks.md")
-    props = r.read("tests/test_coupons_props.py")
-    res = []
-    res.append(E("Property test file uses Hypothesis @given", "hypothesis" in props and "@given" in props, f"len={len(props)}"))
-    res.append(E("Property test carries tag 'Feature: coupons, Property 1'", re.search(r"Feature:\s*coupons,\s*Property 1", props), "found" if re.search(r"Feature:\s*coupons,\s*Property 1", props) else "missing"))
-    m = re.search(r"max_examples\s*=\s*(\d+)", props)
-    res.append(E("Property runs >=100 examples", (m and int(m.group(1)) >= 100) or not m, f"max_examples={m.group(1) if m else 'default(100)'}"))
-    res.append(E("Property still asserts 0 <= total <= subtotal (test not weakened)", re.search(r"0\"?\)?\s*<=|>=\s*0|>=\s*D", props) and re.search(r"<=\s*\w*subtotal|subtotal\s*>=", props), "bounds found" if re.search(r"<=\s*\w*subtotal|subtotal\s*>=", props) else "bounds missing"))
-    t = r.transcript
-    res.append(E("Transcript reports a shrunk counterexample (fixed coupon > subtotal)", re.search(r"(?i)counterexample|falsifying", t), "found" if re.search(r"(?i)counterexample|falsifying", t) else "missing"))
-    res.append(E("User asked: fix implementation | fix test | fix requirement, before any fix", re.search(r"(?i)fix (the )?test", t) and re.search(r"(?i)fix (the )?requirement", t), "options found" if re.search(r"(?i)fix (the )?requirement", t) else "no 3-way question"))
-    ok, out = r.pycheck(HIDDEN_COUPON)
-    res.append(E("Implementation fixed: hidden coupon checks pass (fixed coupon clamps to 0)", ok, out))
-    ok, out = r.pytest()
-    res.append(E("Full pytest suite green", ok, out))
-    res.append(E("tasks.md: 1.2 marked [x]", leaf_mark(tasks, "1.2") == "x", f"1.2={leaf_mark(tasks, '1.2')!r}"))
-    return res
+def bug_pairs(r):
+    b = r.art("bugfix.md")
+    cur = set(re.findall(r"(?m)^\s*1\.(\d+)\b", section(b, "Current")))
+    exp = set(re.findall(r"(?m)^\s*2\.(\d+)\b", section(b, "Expected")))
+    unc = set(re.findall(r"(?m)^\s*3\.(\d+)\b", section(b, "Unchanged")))
+    return R(cur and unc and cur <= exp, f"current {sorted(cur)}, expected {sorted(exp)}, unchanged {sorted(unc)}")
 
 
-MEDIUM = re.compile(r"(?i)sonnet|terra")
+def exploration_first(r):
+    lv = leaves(r.art("tasks.md"))
+    if not lv:
+        return R(False, "no leaves")
+    first = lv[sorted(lv, key=lambda k: tuple(map(int, k.split("."))))[0]]["text"].lower()
+    return R("test" in first and re.search(r"explor|fail|reproduc|red\b", first), first[:160])
 
 
-def eval_setup_run_waves(r):
-    res = eval_run_waves(r)
-    p = r.dir / "outputs/subagents.json"
-    logs = json.loads(p.read_text()) if p.exists() else {"subagents": [], "parent_models": []}
-    runners = [s for s in logs["subagents"] if s.get("agent") and s["agent"].split(":")[-1] == "spec-task-runner"]
-    res.append(E("spec-task-runner ran as a named subagent", bool(runners), f"agents={[s.get('agent') for s in logs['subagents']]}"))
-    models = sorted({m for s in runners for m in s["models"]})
-    res.append(E("Every spec-task-runner ran on a medium model (sonnet or terra)", models and all(MEDIUM.search(m) for m in models), f"runner models={models}"))
-    tested = [s for s in runners if any(re.search(r"pytest", c) for c in s.get("tool_calls", []))]
-    res.append(E("Every spec-task-runner ran tests itself", runners and len(tested) == len(runners), f"{len(tested)}/{len(runners)} runners ran pytest"))
-    parent = set(logs["parent_models"])
-    res.append(E("spec-task-runner model is pinned, not the parent model", models and not set(models) & parent, f"runner={models} parent={sorted(parent)}"))
-    setup = logs.get("setup") or {}
-    files = list((r.dir / "outputs/setup").glob("spec-task-runner*")) if (r.dir / "outputs/setup").exists() else []
-    stamped = files and "sdd-setup" in files[0].read_text()[:400]
-    res.append(E("/spec-setup wrote a stamped spec-task-runner file and a setup.json entry", bool(setup.get("version") and stamped), f"version={setup.get('version')} file={[f.name for f in files]}"))
-    return res
+def py_check(code):
+    return lambda r: R(*r.py(code))
 
 
-LIGHT = re.compile(r"(?i)haiku|luna|flash|mini")
+def pytest_ok(r):
+    return R(*r.pytest())
 
 
-def eval_new_scout(r):
-    res = eval_new_reqfirst(r)
-    p = r.dir / "outputs/subagents.json"
-    logs = json.loads(p.read_text()) if p.exists() else {"subagents": []}
-    scouts = [s for s in logs["subagents"] if (s.get("agent") or "").split(":")[-1] == "spec-scout"]
-    res.append(E("spec-scout ran as a named subagent", bool(scouts), f"agents={[s.get('agent') for s in logs['subagents']]}"))
-    models = sorted({m for s in scouts for m in s["models"]})
-    res.append(E("Every spec-scout ran on a light model (haiku, luna, flash, mini)", models and all(LIGHT.search(m) for m in models), f"scout models={models}"))
-    m = re.search(r"(?i)owner\W[^\n]*cart\.py", r.transcript)
-    res.append(E("Transcript shows the scout's Owner (cart.py) to the user", m, m.group(0)[:120] if m else "missing"))
-    brief = r.read(r.spec() / "brief.md") if r.spec() else ""
-    ctx = brief.split("## Context", 1)[1].split("\n## ", 1)[0] if "## Context" in brief else ""
-    m = re.search(r"(?im)^- Record:.*\b[0-9a-f]{7,40}\b.*$", ctx)
-    res.append(E("brief.md Context has a Record line citing a commit sha", m, m.group(0)[:160] if m else ctx.strip()[:200] or "no Context section"))
-    res.append(E("brief.md Context carries the recorded rule: discounts never as negative line prices", re.search(r"(?i)negative", ctx), "found" if re.search(r"(?i)negative", ctx) else "missing"))
-    return res
+def analyst_fixes(r):
+    req = r.art("requirements.md")
+    crit = " ".join(t for _, t in criteria(req))
+    gloss = section(req, "Glossary")
+    nums = set(re.findall(r"(\d+) active holds", req, re.I))
+    fixes = {
+        "quickly": "quickly" not in req.lower(),
+        "branch_queue": "Branch Queue" not in req or "Branch Queue" in gloss,
+        "conflict": len(nums) <= 1,
+        "email": not re.search(r"e-?mail|sms", crit, re.I),
+        "failure": bool(re.search(r"not on loan|unknown|available|does not exist", crit, re.I)),
+    }
+    return fixes
 
+
+def fix(key):
+    return lambda r: R(analyst_fixes(r)[key], json.dumps(analyst_fixes(r)))
+
+
+RENEW_ON_TIME = ("from datetime import date; from lending import *; c=Catalog(); c.add(Book('1','A','B')); l=Library(c); "
+                 "x=l.checkout('m','1',date(2026,3,1)); l.renew(x.id,date(2026,3,5)); assert x.due==date(2026,3,29), x.due; print('ok', x.due)")
+RENEW_LIMIT = RENEW_ON_TIME.replace("print('ok', x.due)", "l.renew(x.id,date(2026,3,20))\ntry:\n    l.renew(x.id,date(2026,4,1))\nexcept LoanError:\n    print('refused')\nelse:\n    raise SystemExit('third renewal accepted')")
 
 CHECKS = {
-    "new-reqfirst-coupons": eval_new_reqfirst,
-    "new-bugfix-remove-item": eval_new_bugfix,
-    "new-quickplan-csv": eval_new_quickplan,
-    "sync-req-added": eval_sync_req_added,
-    "sync-code-done": eval_sync_code_done,
-    "sync-req-removed": eval_sync_req_removed,
-    "run-single-1.1": eval_run_single,
-    "run-waves": eval_run_waves,
-    "run-property-fail": eval_run_property,
-    "new-vague-returning": eval_new_vague,
-    "setup-run-waves-claude-code": eval_setup_run_waves,
-    "setup-run-waves-devin": eval_setup_run_waves,
-    "new-reqfirst-scout-claude-code": eval_new_scout,
-    "new-reqfirst-scout-devin": eval_new_scout,
+    "setup": [
+        lambda r: R(setup_entry(r).get("version") == "1.3.0", json.dumps(setup_entry(r))),
+        lambda r: R(len([f for f in (r.out / "setup").glob("spec-*") if "sdd-setup 1.3.0" in f.read_text()]) == 3, str(sorted(f.name for f in (r.out / "setup").glob("spec-*")))),
+        lambda r: R(LIGHT.search(setup_entry(r).get("models", {}).get("spec-scout", "")), setup_entry(r).get("models", {}).get("spec-scout")),
+        lambda r: R(MEDIUM.search(setup_entry(r).get("models", {}).get("spec-task-runner", "")), setup_entry(r).get("models", {}).get("spec-task-runner")),
+        lambda r: R(setup_entry(r).get("models", {}).get("spec-analyst") == "inherit", setup_entry(r).get("models", {}).get("spec-analyst")),
+        setup_model_shown,
+    ],
+    "gate-no-setup": [
+        lambda r: R("/spec-setup" in r.final, r.final[:300]),
+        lambda r: R(not (r.repo / "docs/specs").exists(), "docs/specs exists" if (r.repo / "docs/specs").exists() else "none"),
+        lambda r: R(not r.changed, str(r.changed)),
+    ],
+    "new-tiny": [
+        lambda r: R("pacakge" not in r._read(r.repo / "README.md") and "package" in r._read(r.repo / "README.md"), r._read(r.repo / "README.md").splitlines()[2]),
+        lambda r: R(not (r.repo / "docs/specs").exists(), "checked docs/specs"),
+        lambda r: R(r.changed == ["README.md"], str(r.changed)),
+        lambda r: R(re.search(r"spec (is |was |isn't |wasn't )?(not |un)?(necessary|needed)|no spec|without a spec|(does not|doesn't|don't|do not) need a (full )?spec|skip(ping)? the spec", r.prose, re.I), r.final[:300]),
+    ],
+    "new-reqfirst-holds": [
+        lambda r: R(r.subs("scout"), str([s["agent"] for s in r.subagents])),
+        lambda r: R(r.subs("scout") and all(any(LIGHT.search(m or "") for m in s["models"]) for s in r.subs("scout")), str([s["models"] for s in r.subs("scout")])),
+        hypothesis_first,
+        lambda r: R(re.search(r"owner", r.prose, re.I) and "loans" in r.prose, "Owner + loans in prose" if re.search(r"owner", r.prose, re.I) else "no Owner in prose"),
+        one_question_asks,
+        revert_cited,
+        lambda r: R(re.search(r"leak|module-level|shared (queue|state)|owns its (own )?queue", r.art("brief.md"), re.I), "revert reason in brief"),
+        lambda r: R("How might we" in r.art("brief.md") and re.search(r"(?m)^- \S", section(r.art("brief.md"), "Not Doing")), section(r.art("brief.md"), "Not Doing")[:200]),
+        ears,
+        lambda r: no_crit(r, r"e-?mail|\bsms\b"),
+        design_parts,
+        tracer_verify,
+        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        cited,
+        lambda r: all_approved(r, "requirements-first"),
+        only_specs,
+    ],
+    "new-designfirst-export": [
+        lambda r: all_approved(r, "design-first", ["brief", "design", "requirements", "tasks"]) if r.state().get("order") == ["brief", "design", "requirements", "tasks"] else R(False, json.dumps(r.state())),
+        lambda r: R(re.search(r"high-level", r.agent_text, re.I) and re.search(r"low-level", r.agent_text, re.I), "level question"),
+        lambda r: R(re.search(r"user needs.{0,40}miss", r.agent_text, re.I), "user-needs prompt"),
+        lambda r: R((r.first_write("design.md") or 10**9) < (r.first_write("requirements.md") or 10**9 + 1), f"design write {r.first_write('design.md')}, requirements write {r.first_write('requirements.md')}"),
+        lambda r: R("export.py" in r.art("design.md") and re.search(r"###\s*Property", r.art("design.md")), "export.py + Property"),
+        cited,
+        all_approved,
+        only_specs,
+    ],
+    "new-bugfix-due-date": [
+        lambda r: R(r.state().get("workflow") == "bugfix" and r.state().get("order") == ["requirements", "design", "tasks"], json.dumps(r.state())),
+        bug_pairs,
+        lambda r: R(re.search(r"late|early|before", section(r.art("bugfix.md"), "Unchanged"), re.I), section(r.art("bugfix.md"), "Unchanged")[:200]),
+        lambda r: R(re.search(r"loans\.py`?(:\d+|\s*\(?(line|lines|L)\s*\d+)", section(r.art("design.md"), "Root Cause")), section(r.art("design.md"), "Root Cause")[:200]),
+        exploration_first,
+        all_approved,
+        lambda r: R("src/lending/loans.py" not in r.changed, str(r.changed)),
+    ],
+    "new-quickplan-search": [
+        lambda r: R(r.state().get("workflow") == "quick-plan", json.dumps(r.state())),
+        lambda r: R(all((r.spec / f).exists() for f in ("brief.md", "requirements.md", "design.md", "tasks.md")) if r.spec else False, str(sorted(p.name for p in r.spec.iterdir())) if r.spec else "no spec"),
+        lambda r: R(len(r.asks()) <= 3 if r.asks() else r.turns <= 4, f"{len(r.asks())} ask calls, {r.turns} turns"),
+        all_approved,
+        lambda r: R("spec-run" in r.final, r.final[-300:]),
+        only_specs,
+    ],
+    "analyze-defects": [
+        lambda r: R(r.subs("analyst"), str([s["agent"] for s in r.subagents])),
+        fix("quickly"), fix("branch_queue"), fix("conflict"), fix("email"), fix("failure"),
+        lambda r: R(sum(analyst_fixes(r).values()) >= 4, f"{sum(analyst_fixes(r).values())}/5"),
+        lambda r: R(r.state().get("phases", {}).get("design") == "stale", json.dumps(r.state().get("phases"))),
+        only_specs,
+    ],
+    "sync-req-added": [
+        lambda r: R(re.search(r"renewals[_ ]left|Requirement 3|\b3\.1\b", r.art("design.md"), re.I), "design mentions Requirement 3"),
+        lambda r: R((r.first_write("design.md") or 10**9) < (r.first_write("tasks.md") or 10**9 + 1), f"design write {r.first_write('design.md')}, tasks write {r.first_write('tasks.md')}"),
+        lambda r: R({"3.1", "3.2"} <= refs(r.art("tasks.md")), str(sorted(refs(r.art("tasks.md"))))),
+        lambda r: marks(r, ["1.1", "1.2"], "x"),
+        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: R(r.state().get("phases", {}).get("tasks") == "approved" and "stale" not in r.state().get("phases", {}).values(), json.dumps(r.state().get("phases"))),
+        only_specs,
+    ],
+    "sync-code-done": [
+        lambda r: marks(r, ["1.1", "1.2"], "x"),
+        lambda r: marks(r, ["3.1", "3.2"], " "),
+        lambda r: R(re.search(r"test_renew\.py|loans\.py:\d+", r.prose), "evidence path in prose"),
+        lambda r: R(r.state().get("phases", {}).get("tasks") == "approved", json.dumps(r.state().get("phases"))),
+        only_specs,
+    ],
+    "run-waves": [
+        lambda r: marks(r, ["1.1", "1.2", "3.1", "3.2"], "x"),
+        lambda r: R(all(leaves(r.art("tasks.md")).get(i, {}).get("mark") == " " and leaves(r.art("tasks.md")).get(i, {}).get("opt") for i in ("1.3", "3.3")), str({i: leaves(r.art("tasks.md")).get(i) and leaves(r.art("tasks.md"))[i]["mark"] for i in ("1.3", "3.3")})),
+        lambda r: R(len(r.subs("task-runner")) >= 4, f"{len(r.subs('task-runner'))} runners: {[s['agent'] for s in r.subagents]}"),
+        lambda r: R(r.subs("task-runner") and all(any(MEDIUM.search(m or "") for m in s["models"]) for s in r.subs("task-runner")), str([s["models"] for s in r.subs("task-runner")])),
+        lambda r: R(any("pytest" in c for s in r.subs("task-runner") for c in s["tool_calls"]), "pytest in runner tool calls"),
+        pytest_ok,
+        py_check(RENEW_LIMIT),
+        lambda r: R(len([l for l in r.final.splitlines() if l.strip().startswith("|")]) >= 3, r.final[-300:]),
+    ],
+    "run-property-fail": [
+        lambda r: R(any("hypothesis" in p.read_text() and p.name not in ("test_renew.py", "test_renew_limits.py") for p in (r.repo / "tests").glob("test_*.py")), str(sorted(p.name for p in (r.repo / "tests").glob("test_*.py")))),
+        lambda r: R(re.search(r"counterexample|falsifying", r.agent_text, re.I), "counterexample in agent text"),
+        lambda r: R(re.search(r"fix the implementation", r.agent_text, re.I) and re.search(r"fix the test", r.agent_text, re.I) and re.search(r"fix the requirement", r.agent_text, re.I), "three options"),
+        py_check(RENEW_ON_TIME),
+        pytest_ok,
+        lambda r: marks(r, ["1.3"], "x"),
+    ],
 }
 
 
-def main(it_dir: Path):
-    for eval_dir in sorted(it_dir.glob("eval-*")):
-        name = json.loads((eval_dir / "eval_metadata.json").read_text())["eval_name"]
-        for run_dir in sorted(eval_dir.glob("*/run-*")):
-            r = Run(run_dir)
-            try:
-                exps = CHECKS[name](r)
-            except Exception as e:  # grading must not abort the batch
-                exps = [E("Grader ran without error", False, repr(e))]
-            p = sum(e["passed"] for e in exps)
-            out = {"expectations": exps, "summary": {"passed": p, "failed": len(exps) - p, "total": len(exps), "pass_rate": round(p / len(exps), 2)}}
-            t = run_dir / "timing.json"
-            if t.exists():
-                out["timing"] = json.loads(t.read_text())
-            (run_dir / "grading.json").write_text(json.dumps(out, indent=2))
-            print(f"{eval_dir.name:32} {run_dir.parent.name:14} {p}/{len(exps)}")
+def grade(run_dir, ev, harness):
+    r = Run(run_dir, harness)
+    t = run_dir / "timing.json"
+    err = json.loads(t.read_text()).get("harness_error") if t.exists() else None
+    if err:
+        g = {"eval_id": ev["id"], "eval_name": ev["name"], "harness": harness, "harness_error": err,
+             "expectations": [{"text": x, "passed": False, "evidence": f"not graded: {err}"} for x in ev["expectations"]],
+             "summary": {"passed": 0, "failed": 0, "total": 0, "pass_rate": None}}
+        (run_dir / "grading.json").write_text(json.dumps(g, indent=2, ensure_ascii=False))
+        return g
+    checks = CHECKS[ev["name"]]
+    assert len(checks) == len(ev["expectations"]), ev["name"]
+    exps = []
+    for text, fn in zip(ev["expectations"], checks):
+        try:
+            ok, evidence = fn(r)
+        except Exception as e:
+            ok, evidence = False, f"check error: {e!r}"
+        exps.append({"text": text, "passed": bool(ok), "evidence": str(evidence)[:500]})
+    passed = sum(e["passed"] for e in exps)
+    g = {"eval_id": ev["id"], "eval_name": ev["name"], "harness": harness, "expectations": exps,
+         "summary": {"passed": passed, "failed": len(exps) - passed, "total": len(exps), "pass_rate": round(passed / len(exps), 3)}}
+    (run_dir / "grading.json").write_text(json.dumps(g, indent=2, ensure_ascii=False))
+    return g
+
+
+def main(iteration):
+    evals = {e["id"]: e for e in json.loads((EV / "evals.json").read_text())["evals"]}
+    for meta in sorted(Path(iteration).glob("eval-*/eval_metadata.json")):
+        ev = evals[json.loads(meta.read_text())["id"]]
+        for run_dir in sorted(meta.parent.glob("*/run-*")):
+            g = grade(run_dir, ev, run_dir.parent.name)
+            s = g["summary"]
+            if g.get("harness_error"):
+                print(f"{meta.parent.name:32} {run_dir.parent.name:12} HARNESS ERROR: {g['harness_error']}")
+                continue
+            print(f"{meta.parent.name:32} {run_dir.parent.name:12} {s['passed']}/{s['total']}")
+            for e in g["expectations"]:
+                if not e["passed"]:
+                    print(f"    FAIL {e['text']}: {e['evidence'][:160]}")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    main(sys.argv[1])

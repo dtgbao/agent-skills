@@ -1,21 +1,21 @@
 # Design-First
 
-Order: brief → design → requirements → tasks. Gate after each (`<root>/shared/gate.md`).
+Order: brief, design, requirements, tasks. Run the gate (`<root>/shared/gate.md`) after each artifact.
 
 ## Steps
 
-1. Discover per `<root>/shared/discovery.md`. Stack or architecture the user fixed = fixed approach: skip its Directions step.
-   - Done when: `brief` phase `approved`.
-2. Level. Ask: High-Level (architecture, flows, NFRs) | Low-Level (interfaces, algorithms, pseudocode).
-3. Context. Read existing architecture files and every constraint the brief names.
-   - Done when: every named constraint read.
-4. Draft `design.md` at chosen level per `<root>/shared/artifacts/design.md`. Properties list stays empty until step 6.
-   - Done when: artifact's Done-when list holds, minus properties.
-5. Gate.
-6. Derive `requirements.md` from brief + design per `<root>/shared/artifacts/requirements.md`. Scope = what design supports.
-   - Done when: every component has ≥1 criterion, artifact's Done-when list holds.
-7. Gate. Prompt user: "Which user needs does this architecture miss?"
-8. Add properties to `design.md` per `<root>/shared/correctness.md`. Draft `tasks.md` per `<root>/shared/artifacts/tasks.md`.
-9. Gate. Then tell user: `/spec-run <name>`.
+1. **Discover.** Follow `<root>/shared/discovery.md`. If the user set the stack or the architecture, skip the Directions step of discovery.
+   - Done when: the `brief` phase is `approved`.
+2. **Pick the level.** Ask: High-Level (architecture, flows, non-functional requirements) | Low-Level (interfaces, algorithms, pseudocode).
+3. **Read the context.** Read the existing architecture files and every constraint that the brief names.
+   - Done when: you read every named constraint.
+4. **Write the design.** Write `design.md` at the chosen level per `<root>/shared/artifacts/design.md`. Keep the Correctness Properties section empty until step 8.
+   - Done when: every item in the Done-when list of the artifact is true, except the items about properties.
+5. **Run the gate.**
+6. **Write the requirements.** Write `requirements.md` from the brief and the design per `<root>/shared/artifacts/requirements.md`. The scope is what the design supports.
+   - Done when: every component has one or more criteria, and every item in the Done-when list of the artifact is true.
+7. **Run the gate.** Ask the user: "Which user needs does this architecture miss?"
+8. **Add properties and write the tasks.** Add the properties to `design.md` per `<root>/shared/correctness.md`. Write `tasks.md` per `<root>/shared/artifacts/tasks.md`.
+9. **Run the gate.** Then tell the user to run `/spec-run <name>`.
 
-Spec phases write specs only. Code waits for `/spec-run`.
+The spec phases write only spec files. Code changes start with `/spec-run`.

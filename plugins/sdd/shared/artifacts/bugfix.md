@@ -1,12 +1,13 @@
 # bugfix.md
 
-Criteria in `<root>/shared/ears.md` (Bugfix forms).
+Write the criteria per `<root>/shared/ears.md`. Use the bugfix forms.
 
 Done when:
-- repro steps exact: starting state, input, observed result
-- every Current item `1.n` has Expected item `2.n` with same condition
-- Unchanged items cover every neighbor path user named or code read exposed
-- every item has one observable assertion
+
+- The repro steps are exact. They give the start state, the input and the observed result.
+- Each Current item `1.n` has an Expected item `2.n` with the same condition.
+- The Unchanged items cover each neighbor path that the user named or that the code shows.
+- Each item has one observable assertion.
 
 Skeleton:
 

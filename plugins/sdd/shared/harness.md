@@ -1,41 +1,84 @@
 # Harness
 
-Rules for every harness: Claude Code, Codex, Copilot, Cursor, Devin. Skills and agents follow them.
+These rules apply in every harness: Claude Code, Codex, Copilot, Cursor and Devin. All skills and agents in this plugin follow them.
+
+## Terms
+
+Each term has one meaning in every sdd file.
+
+| Term | Meaning |
+|---|---|
+| spec | The folder `docs/specs/<name>/` and the artifacts in it. |
+| artifact | One spec file: `brief.md`, `requirements.md`, `bugfix.md`, `design.md` or `tasks.md`. |
+| phase | The state of one artifact in `.spec.json`: `pending`, `draft`, `approved` or `stale`. |
+| gate | A hard stop after one artifact. The user approves the artifact or asks for changes. The rules are in `<root>/shared/gate.md`. |
+| criterion | One numbered acceptance criterion (`N.M`) in `requirements.md` or `bugfix.md`. |
+| slice | A top-level group in `tasks.md`. It builds one behavior end to end. |
+| leaf | A child item of a slice in `tasks.md`. One leaf is one unit of work. |
+| task | A leaf. The task id is the leaf id `N.M`. |
+| wave | A set of leaves that can run at the same time. The waves are in the `## Task Dependency Graph` JSON. |
+| checkpoint | A top-level item in `tasks.md` that runs the tests and asks the user about open questions. |
+| scout report | The report that the `spec-scout` agent returns. It holds the code facts for discovery. |
+| ask | Put a question to the user. The method is in the Ask section. |
+| dispatch | Run a subagent. The method is in the Dispatch section. |
+| `<root>` | The plugin root folder. The method to find it is in the Root section. |
 
 ## Root
 
-`<root>` = plugin root. It holds `agents/`, `shared/`, `skills/`.
-- In a skill: two levels above the `SKILL.md` directory (`<root>/skills/<skill>/SKILL.md`).
-- In a subagent: the caller gives `<root>` as an absolute path.
-- Resolve `<root>` to an absolute path before you read a file.
+`<root>` is the plugin root. It holds the folders `agents/`, `shared/` and `skills/`.
+
+- In a skill, `<root>` is two levels above the folder of the `SKILL.md` file. The path is `<root>/skills/<skill>/SKILL.md`.
+- In a subagent, the caller gives `<root>` as an absolute path.
+- Change `<root>` to an absolute path before you read a file.
 
 ## Input
 
-`$ARGUMENTS` = text after the skill command. Harness leaves `$ARGUMENTS` as literal text → use the text the user typed with the command.
+`$ARGUMENTS` is the text that the user types after the skill command. If the harness shows `$ARGUMENTS` as literal text, use the text that the user typed with the command.
 
 ## Ask
 
-"Ask" = use the structured question tool (Claude Code: `AskUserQuestion`; Devin: `ask_user_question`). Give the listed options as choices.
-No such tool → write the question and numbered options as plain text. Stop. Wait for the reply.
+To ask, use the structured question tool of the harness. In Claude Code, this tool is `AskUserQuestion`. In Devin, this tool is `ask_user_question`. Give the listed options as the choices.
+
+If the harness has no question tool, do these steps:
+
+1. Write the question and the options as a numbered list in plain text.
+2. Stop.
+3. Wait for the reply of the user.
 
 ## Dispatch
 
-"Dispatch `<agent>`" = run one subagent with the prompt in `<root>/agents/<agent>.md`. Use the first method that works:
-1. Named agent `<agent>` (written by `/spec-setup`), or `sdd:<agent>` (plugin agent, Claude Code).
-2. General subagent. Prompt = body of `<root>/agents/<agent>.md` + caller inputs. Omit `model`: the subagent runs on the parent model.
-3. No subagent tool → do the work yourself per that file, one item at a time. Keep its report format.
+To dispatch `<agent>`, run one subagent with the instructions in `<root>/agents/<agent>.md`. A dispatch step is an explicit request from the user to run that subagent. Use the first method that works:
 
-Every dispatch passes `<root>` as an absolute path.
+1. Run the named agent `<agent>`, which `/spec-setup` writes. In Claude Code, you can also run the plugin agent `sdd:<agent>`.
+2. Run a general subagent. Its prompt is the body of `<root>/agents/<agent>.md` plus the inputs from the caller. Do not set `model`. The subagent then runs on the parent model.
+3. Only if the harness has no subagent tool, do the work yourself. Follow the agent file and do one item at a time. Use the report format of the agent file.
+
+Every dispatch gives `<root>` to the subagent as an absolute path.
 
 ## Model
 
-Plugin agent files hold a tier alias: `haiku` = light, `sonnet` = medium, none = parent model. Only Claude Code resolves the alias in an agent file. Devin maps it to an old model or the parent model. Other harnesses get valid model IDs only from `/spec-setup`.
+Each plugin agent file holds a tier alias in its `model` field:
+
+- `haiku` is the light tier.
+- `sonnet` is the medium tier.
+- No `model` field means that the agent runs on the parent model.
+
+Only Claude Code changes the alias in an agent file to a model. Devin changes it to an old model or to the parent model. Other harnesses get valid model IDs only from `/spec-setup`.
 
 ## Setup gate
 
-A skill that dispatches runs this gate before its step 1. Harness key: `claude-code`, `devin`, `codex`, `copilot`, `cursor`.
+A skill that dispatches a subagent runs this gate before its step 1. The harness keys are `claude-code`, `devin`, `codex`, `copilot` and `cursor`.
 
-Read `~/.config/sdd/setup.json`. Find the entry for this harness. Compare its `version` with `<root>/plugin.json` version.
+1. Read `~/.config/sdd/setup.json`.
+2. Find the entry for this harness.
+3. Compare the `version` of that entry with the `version` in `<root>/plugin.json`.
 
-- Claude Code: no entry or same `version` → pass. Other `version` → tell user once: "Agent files are from sdd <version>. Run `/spec-setup`." Then pass.
-- Other harness: same `version` → pass. No entry, other `version`, or file unreadable → stop before any work. Tell user: "sdd needs `/spec-setup` in this harness (<no setup | agent files from sdd <version>>). Run `/spec-setup`, start a new session, then run this command again."
+In Claude Code:
+
+- If there is no entry, or the two versions are the same, the gate passes.
+- If the versions are different, tell the user one time: "Agent files are from sdd <version>. Run `/spec-setup`." Then the gate passes.
+
+In all other harnesses:
+
+- If the two versions are the same, the gate passes.
+- If there is no entry, the versions are different, or you cannot read the file, stop before you do any work. Tell the user: "sdd needs `/spec-setup` in this harness (<no setup | agent files from sdd <version>>). Run `/spec-setup`, start a new session, then run this command again."

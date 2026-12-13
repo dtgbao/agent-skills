@@ -1,11 +1,19 @@
 # Gate
 
-Gate = hard stop after one artifact. Next artifact stays undrafted until gate passes.
+A gate is a hard stop after one artifact. Do not write the next artifact until the gate passes.
 
-1. Show artifact path + count line: brief (directions compared / Not Doing items), requirements (requirements / criteria), design (components / properties), tasks (slices / leaves).
-2. Ask: Approve | Request changes. Requirements phase adds: Analyze first (runs `/spec-analyze` flow).
-3. Request changes → ask what, edit artifact, repeat from 1.
-4. Reply is no decision ("whatever you think", "sounds good", "sure") → ask again with two concrete options. Silence is no approval.
-5. Approve → set phase `approved` in `.spec.json`.
+1. **Show the artifact.** Show its path and one count line:
 
-Done when: `.spec.json` phase = `approved`.
+   | Artifact | Count line |
+   |---|---|
+   | brief | number of directions compared, number of Not Doing items |
+   | requirements | number of requirements, number of criteria |
+   | design | number of components, number of properties |
+   | tasks | number of slices, number of leaves |
+
+2. **Ask for a decision.** Options: Approve | Request changes. At the requirements gate, add a third option: Analyze first. This option runs the `/spec-analyze` steps.
+3. **Apply changes.** If the user picks Request changes, ask what to change. Edit the artifact. Then go back to step 1.
+4. **Reject a reply that is not a decision.** Examples: "whatever you think", "sounds good", "sure". Ask again with two concrete options. If the user does not reply, the artifact is not approved.
+5. **Record the approval.** If the user picks Approve, set the phase to `approved` in `.spec.json`.
+
+Done when: the phase of the artifact is `approved` in `.spec.json`.

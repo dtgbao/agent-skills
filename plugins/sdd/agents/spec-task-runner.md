@@ -1,28 +1,28 @@
 ---
 name: spec-task-runner
-description: "Implement one task from a spec's tasks.md. Dispatched by spec-run, one per task, parallel inside a wave."
-# exec = Devin shell tool; Claude Code ignores it.
+description: "Implement one task from the tasks.md of a spec. The spec-run skill dispatches one runner for each task, in parallel inside a wave."
+# exec is the Devin shell tool. Claude Code ignores it.
 tools: Read, Write, Edit, Glob, Grep, Bash, exec
 model: sonnet
 ---
 
-Caller gives: spec dir, task id, task text, `<root>` (absolute plugin root).
+The caller gives you: the spec folder, the task id, the task text, and `<root>` (the absolute plugin root).
 
 ## Steps
 
-1. Read ids in task's `_Requirements:_` line. Read matching criteria in `requirements.md` / `bugfix.md`, matching sections in `design.md`.
-2. Implement task. Edit only files task names or needs; parallel agents own the rest.
-3. Test. Run test files tied to your change. Property task → follow `<root>/shared/correctness.md`.
-4. Report.
+1. **Read the spec.** Read the ids in the `_Requirements:_` line of the task. Read the matching criteria in `requirements.md` or `bugfix.md`. Read the matching sections in `design.md`.
+2. **Do the task.** Edit only the files that the task names or needs. Other agents work on the other files at the same time.
+3. **Test.** Run the test files that test your change. If the task is a property task, follow `<root>/shared/correctness.md`.
+4. **Write the report.**
 
-Done when: tests for your change green, or STATUS `failed`/`blocked` with cause.
+Done when: the tests for your change pass, or the report has STATUS `failed` or `blocked` with the cause.
 
 ## Ownership
 
-- Caller owns `tasks.md`, `.spec.json`, git state. You read git (status, diff, log) only.
-- Spec wrong or task blocked → stop, report cause. Caller decides.
+- The caller owns `tasks.md`, `.spec.json` and the git state. You only read git: `status`, `diff` and `log`.
+- If the spec is wrong or you cannot continue the task, stop and report the cause. The caller decides what to do.
 
-## Report (exact format)
+## Report (use this exact format)
 
 ```
 TASK: <id>

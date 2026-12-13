@@ -3,7 +3,7 @@
 	"name": "sdd",
 	"displayName": "Spec-Driven Development",
 	"version": "1.3.0",
-	"description": "Spec-driven development: intent brief, requirements or bugfix, design, then vertically sliced tasks. Approval gates, requirements analysis, spec sync, wave execution, property-based tests, and per-harness subagent model setup.",
+	"description": "Spec-driven development: a brief, then requirements or a bug analysis, a design and vertical-slice tasks. The user approves each artifact at a gate. The plugin also analyzes requirements, syncs tasks with code, runs tasks in parallel waves, writes property-based tests and sets a model for each subagent.",
 	"author": {
 		"name": "Bao Dang",
 		"url": "https://github.com/dtgbao"
