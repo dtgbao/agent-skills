@@ -2,12 +2,12 @@
 	"$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
 	"name": "sdd",
 	"displayName": "Spec-Driven Development",
-	"version": "1.3.0",
-	"description": "Spec-driven development: a brief, then requirements or a bug analysis, a design and vertical-slice tasks. The user approves each artifact at a gate. The plugin also analyzes requirements, syncs tasks with code, runs tasks in parallel waves, writes property-based tests and sets a model for each subagent.",
+	"version": "1.4.0",
+	"description": "Spec-driven development: a brief, then requirements or a bug analysis, a design and vertical-slice tasks. The user approves each artifact at a gate. The plugin also analyzes requirements, syncs tasks with code, runs tasks in parallel waves, reviews the code against the spec, writes property-based tests and sets a model for each subagent.",
 	"author": {
 		"name": "Bao Dang",
 		"url": "https://github.com/dtgbao"
 	},
 	"repository": "https://github.com/dtgbao/agent-skills",
-	"keywords": ["spec-driven", "requirements", "EARS", "design", "tasks", "property-based-testing", "subagents"]
+	"keywords": ["spec-driven", "requirements", "EARS", "design", "tasks", "code-review", "property-based-testing", "subagents"]
 }

@@ -27,7 +27,8 @@ The script is `python3 <root>/skills/spec-setup/scripts/setup.py`. If `python3` 
 3. **Show the models.**
    - Show one table of all models. The columns are: ID, label, cost or note, and the hidden flag.
    - Then show one line for each agent: the tier, the recommended ID and the reason.
-   - The tiers are: `light` for read-only mapping (haiku or luna class), `medium` for agents that write code (sonnet or terra class), and `inherit` for the parent model.
+   - The tiers are `light`, `medium` and `inherit`. `light` is for read-only mapping (haiku or luna class). `medium` is for agents that write code (sonnet or terra class). `inherit` is the model that the harness picks.
+   - Tell the user what `inherit` gives in this harness. Claude Code uses the parent model. Devin uses its default subagent model. To control the model, pick a model ID.
    - If `plan_filtered` is false, tell the user that their plan can have fewer models. If it is true, say nothing about plans.
 4. **Ask for the models.** Ask one question for each agent, all in one call.
    - The options are: the recommended ID first, a maximum of 2 more IDs from the same tier, then `inherit`.

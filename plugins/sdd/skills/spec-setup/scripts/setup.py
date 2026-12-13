@@ -239,7 +239,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--harness", required=True, choices=HARNESSES)
         if name == "write":
-            p.add_argument("--model", action="append", default=[], metavar="AGENT=ID", help="a model ID, or inherit to use the parent model")
+            p.add_argument("--model", action="append", default=[], metavar="AGENT=ID", help="a model ID, or inherit to let the harness pick the model")
             p.add_argument("--force", action="store_true", help="replace the agent files that /spec-setup did not write")
     args = ap.parse_args()
     try:

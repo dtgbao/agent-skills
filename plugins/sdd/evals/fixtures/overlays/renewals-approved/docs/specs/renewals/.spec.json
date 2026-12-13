@@ -1,6 +1,6 @@
 {
   "name": "renewals",
   "workflow": "requirements-first",
-  "order": ["brief", "requirements", "design", "tasks"],
-  "phases": { "brief": "approved", "requirements": "approved", "design": "approved", "tasks": "approved" }
+  "order": ["brief", "requirements", "design", "tasks", "review"],
+  "phases": { "brief": "approved", "requirements": "approved", "design": "approved", "tasks": "approved", "review": "pending" }
 }

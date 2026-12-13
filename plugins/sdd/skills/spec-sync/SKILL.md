@@ -18,6 +18,8 @@ The upstream artifact leads, and the downstream artifact follows. The flow is th
 - Design-First: brief, design, requirements, tasks.
 - Bugfix: bugfix, design, tasks.
 
+The `review` phase is last in each flow. `/spec-review` owns `review.md`.
+
 ## Steps
 
 1. **Read the spec.** Read `.spec.json` and each artifact in `order`. List the `stale` phases.
@@ -38,12 +40,12 @@ The upstream artifact leads, and the downstream artifact follows. The flow is th
 5. **Propose the changes.** Show a table of the changes:
    - Add a leaf for each uncovered criterion.
    - Edit a leaf that does not agree with the artifacts.
-   - Remove each orphan leaf.
+   - Remove each orphan leaf. A leaf in a `Review fixes` slice cites a finding in `review.md`, so it is not an orphan.
    - Mark each `done` leaf with `[x]`.
    - Show the diff. Ask: Apply all | Pick | Cancel.
 6. **Apply the changes.**
    - Keep the leaves marked `[x]`, the text that the user edited, and the `*` marks.
    - Put a new leaf in the slice whose behavior it extends. If the leaf adds a new behavior, make a new slice.
    - Build the graph again for the changed leaves. The slice, sizing and wave rules are in `<root>/shared/artifacts/tasks.md`.
-   - Set the `tasks` phase to `approved`.
+   - Set the `tasks` phase to `approved`. If the `review` phase is `stale`, set it to `pending`.
    - Done when: one or more leaves cover each criterion, or the user declined the change. Each leaf is in exactly one wave.

@@ -18,6 +18,7 @@ You are the orchestrator. You own `tasks.md` and `.spec.json`. The `spec-task-ru
 ## Steps
 
 1. **Read the state.** Read `.spec.json`. If the `tasks` phase is not `approved`, stop and tell the user to run `/spec-sync`.
+   - If `.spec.json` has no `base` field, write it per `<root>/shared/state.md`. Use the output of `git rev-parse HEAD`.
 2. **Pick the mode.**
    - If the arguments give `--mode`, use it.
    - If the arguments give a task id, use `single`.
@@ -43,4 +44,5 @@ You are the orchestrator. You own `tasks.md` and `.spec.json`. The `spec-task-ru
    - If a command fails, show the output and ask the user what to do.
 6. **Handle a property failure.** If a report holds a counterexample, follow step 5 of `<root>/shared/correctness.md`.
 7. **Report.** Show a table with these columns: leaf, status, tests, counterexample.
+   - If this run marked a leaf `[x]`, set the `review` phase to `pending` per `<root>/shared/state.md`. Then tell the user to run `/spec-review <name>`.
    - Done when: each leaf in the scope is `[x]`, or the table lists it with a reason.

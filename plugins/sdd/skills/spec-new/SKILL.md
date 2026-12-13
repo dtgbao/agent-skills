@@ -20,7 +20,7 @@ Input: $ARGUMENTS
    - If the input is empty, ask the user what to build or fix.
    - If `docs/specs/<name>/` exists, ask: Resume this spec | Use a new name.
    - Done when: no other spec in `docs/specs/` has this name.
-2. **Check the size.** If the change is a typo or a one-line change, tell the user that a spec is not necessary. Make the change directly, then stop.
+2. **Check the size.** If the input names a workflow, go to step 3. If the change is a typo or a one-line change, tell the user that a spec is not necessary. Make the change directly, then stop.
 3. **Pick the workflow.** If the input names a workflow, use it. Else ask the user. Use these options:
    - Requirements-First: the need is clear, and the architecture is open.
    - Design-First: the team already chose the stack or the architecture.

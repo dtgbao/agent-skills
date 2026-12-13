@@ -1,10 +1,13 @@
 """Run sdd evals in Claude Code and Devin, one CLI call for each user reply.
 
 Usage: python run.py <iteration-dir> [--harness claude-code,devin] [--eval 1,3] [--jobs 4] [--keep-state]
+                     [--claude-model sonnet] [--devin-model claude-sonnet-5.5]
 
 Each run gets a fresh copy of the fixture with git history, then the overlays as one more commit.
 Turn 0 sends the eval prompt. Each later turn sends the simulated-user script, until the stop rule holds.
-Claude Code runs on Sonnet (--model sonnet) with --plugin-dir. Devin runs with the plugin installed locally.
+An eval with a `stages` list runs one new session for each stage, in the same repo. A stage with a `when`
+condition runs only if the condition holds: stale, todo_leaves or review_open.
+Claude Code runs with --plugin-dir. Devin runs with the plugin installed locally.
 
 Before the runs, the script backs up ~/.config/sdd and the user-level spec-* agent files.
 After the runs, it restores them and removes the local Devin install.
@@ -33,6 +36,7 @@ STATE = HOME / ".config/sdd"
 AGENT_DIRS = {"claude-code": HOME / ".claude/agents", "devin": HOME / ".config/devin/agents"}
 VENV_BIN = EV / ".venv/bin"
 TURN_TIMEOUT = 1800
+MODELS = {"claude-code": "sonnet", "devin": "claude-sonnet-5.5"}
 REPLY = ("(Simulated user.) Reply to your last question with this script. "
          "Answer only what you asked. If you asked nothing, continue the work. Script: {script}")
 
@@ -67,12 +71,31 @@ def spec_state(repo):
     return out
 
 
-def leaf_marks(repo):
+def leaf_marks(repo, required_only=False):
     marks = {}
     for p in (repo / "docs/specs").glob("*/tasks.md"):
         for m in re.finditer(r"^\s*- \[(.)\](\*?) (\d+\.\d+)\b", p.read_text(), re.M):
-            marks[m.group(3)] = m.group(1)
+            if not (required_only and m.group(2)):
+                marks[m.group(3)] = m.group(1)
     return marks
+
+
+def decisions(repo):
+    out = []
+    for p in (repo / "docs/specs").glob("*/review.md"):
+        out += [d.lower() for d in re.findall(r"\*\*Decision:\*\*\s*`?(\w+)", p.read_text())]
+    return out
+
+
+WHEN = {
+    "stale": lambda repo: any("stale" in st.get("phases", {}).values() for st in spec_state(repo)),
+    "todo_leaves": lambda repo: " " in leaf_marks(repo, required_only=True).values(),
+    "review_open": lambda repo: any(st.get("phases", {}).get("review") != "approved" for st in spec_state(repo)),
+}
+
+
+def stages(ev):
+    return ev.get("stages") or [{k: ev[k] for k in ("prompt", "simulated_user", "stop")}]
 
 
 def stopped(ev, harness, repo, final_text):
@@ -94,12 +117,20 @@ def stopped(ev, harness, repo, final_text):
         marks = leaf_marks(repo)
         if all(marks.get(l) == "x" for l in s["leaves_done"]):
             return True
+    if s.get("all_leaves_done"):
+        marks = leaf_marks(repo, required_only=True)
+        if marks and set(marks.values()) == {"x"}:
+            return True
+    if s.get("review_decided"):
+        d = decisions(repo)
+        if d and "open" not in d and {"fix", "spec"} & set(d):
+            return True
     return not waiting(final_text)
 
 
 def waiting(text):
     tail = text[-1500:]
-    return bool(re.search(r"\?|\b(reply|choose|pick|select|answer|approve|options?|confirm|which)\b", tail, re.I))
+    return bool(re.search(r"\?|\b(reply|choose|pick|select|answer|approve|options?|confirm|which|decide|decisions?|tell me|give me|let me know|waiting for|cancell?ed)\b", tail, re.I))
 
 
 def devin_session(repo):
@@ -110,11 +141,11 @@ def devin_session(repo):
 
 def turn(harness, repo, prompt, sid, out, n, env):
     if harness == "claude-code":
-        cmd = ["claude", "-p", "--model", "sonnet", "--plugin-dir", str(PLUGIN), "--dangerously-skip-permissions", "--output-format", "json"]
+        cmd = ["claude", "-p", "--model", MODELS[harness], "--plugin-dir", str(PLUGIN), "--dangerously-skip-permissions", "--output-format", "json"]
         cmd += ["--resume", sid] if sid else []
         cmd += [prompt]
     else:
-        cmd = ["devin", "--process-model", "in-process", "--permission-mode", "dangerous"]
+        cmd = ["devin", "--process-model", "in-process", "--permission-mode", "dangerous", "--model", MODELS[harness]]
         cmd += ["-r", sid] if sid else []
         cmd += ["-p", "--", prompt]
     try:
@@ -149,19 +180,25 @@ def run_one(ev, harness, iteration):
     build_repo(ev, repo)
     env = dict(os.environ, PATH=f"{VENV_BIN}:{os.environ['PATH']}")
     start = time.time()
-    prompt = ev["prompt"].replace("{harness}", harness)
-    reply = REPLY.format(script=ev["simulated_user"])
-    sid, tokens, turns, final, error = None, 0, 0, "", None
-    for n in range(ev["stop"].get("max_turns", 20)):
-        try:
-            final, sid, t = turn(harness, repo, prompt if n == 0 else reply, sid, out, n, env)
-        except HarnessError as e:
-            error = str(e)
-            break
-        tokens += t
-        turns = n + 1
-        if stopped(ev, harness, repo, final) or not sid:
-            break
+    tokens, turns, final, error, ran = 0, 0, "", None, []
+    for stage in stages(ev):
+        if error or (stage.get("when") and not WHEN[stage["when"]](repo)):
+            continue
+        spec = next((st.get("name", "") for st in spec_state(repo)), "")
+        prompt = stage["prompt"].replace("{harness}", harness).replace("{spec}", spec)
+        reply = REPLY.format(script=stage["simulated_user"])
+        sid, first = None, turns
+        for n in range(stage["stop"].get("max_turns", 20)):
+            try:
+                final, sid, t = turn(harness, repo, prompt if n == 0 else reply, sid, out, turns, env)
+            except HarnessError as e:
+                error = str(e)
+                break
+            tokens += t
+            turns += 1
+            if stopped(stage, harness, repo, final) or not sid:
+                break
+        ran.append({"prompt": prompt, "first_turn": first, "turns": turns - first})
     end = time.time()
     (out / "final.txt").write_text(final)
     sh(["git", "add", "-A"], cwd=repo)
@@ -180,7 +217,7 @@ def run_one(ev, harness, iteration):
                 if Path(f).exists():
                     shutil.copy(f, dest / Path(f).name)
     d = round(end - start, 1)
-    (run / "timing.json").write_text(json.dumps({"total_tokens": tokens, "duration_ms": int(d * 1000), "total_duration_seconds": d, "turns": turns, "harness_error": error}, indent=2))
+    (run / "timing.json").write_text(json.dumps({"total_tokens": tokens, "duration_ms": int(d * 1000), "total_duration_seconds": d, "turns": turns, "stages": ran, "harness_error": error}, indent=2))
     print(f"done {name} {harness}: {turns} turns, {d}s{' HARNESS ERROR: ' + error if error else ''}", flush=True)
 
 
@@ -228,7 +265,10 @@ def main():
     ap.add_argument("--eval", default="")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--keep-state", action="store_true", help="do not restore user state or remove the Devin install at the end")
+    ap.add_argument("--claude-model", default=MODELS["claude-code"], help="model alias or full name for Claude Code")
+    ap.add_argument("--devin-model", default=MODELS["devin"], help="model UID or family name for Devin")
     a = ap.parse_args()
+    MODELS.update({"claude-code": a.claude_model, "devin": a.devin_model})
     iteration = Path(a.iteration).resolve()
     iteration.mkdir(parents=True, exist_ok=True)
     harnesses = a.harness.split(",")
@@ -248,7 +288,7 @@ def main():
             clear_setup("claude-code")
         rest = [j for j in jobs if j not in first]
         if any(h == "devin" for _, h in rest) and not json.loads((STATE / "setup.json").read_text() if (STATE / "setup.json").exists() else "{}").get("devin"):
-            print("warning: Devin has no setup entry. Devin runs will stop at the setup gate.", file=sys.stderr)
+            sys.exit("Devin has no setup entry, so each Devin run stops at the setup gate. Add eval 1 to --eval, and read its transcript if it ran.")
         with ThreadPoolExecutor(a.jobs) as pool:
             for f in [pool.submit(run_one, e, h, iteration) for e, h in rest]:
                 f.result()

@@ -21,10 +21,11 @@ Your reader is a senior engineer who is new to this area. Use this bar: from you
    - Done when: each FLOW hop cites `file:line`, each touched module has a responsibility, and there is one OWNER or an OPEN line that names the tie.
 2. **Read the record.** Find the reason for the code in the record, not in the code. Do these steps for each touched module, and for each surprising rule in FLOW:
    - Run `git log --follow -- <file>`. For the lines of the rule, run `git log -L <start>,<end>:<file>` or `git blame`. Read the commit that added the rule and each later change.
+   - Search the full log one time for each noun of the idea: `git log --all -i --grep <noun>` and `git log --all --oneline -- '*<noun>*'`. Read each commit that added, removed or reverted code for that noun. Removed code is part of the record.
    - If `gh` works, read the PR of each of these commits. Run `gh pr list --state merged --search <sha>`, then `gh pr view <n> --comments`.
    - If the trail is thin, read ADRs, docs and the issue links in commit messages.
    - Cite what the authors wrote. Mark each claim of your own as INFERENCE. Write SILENT for each "why" question that the record does not answer.
-   - Done when: each touched module has one or more RECORD lines (cited, INFERENCE or SILENT). If there is no git history, write one line: `RECORD: none (no history)`.
+   - Done when: each touched module has one or more RECORD lines (cited, INFERENCE or SILENT). You searched the full log for each noun of the idea. If there is no git history, write one line: `RECORD: none (no history)`.
 3. **Write the report.**
 
 ## Ownership

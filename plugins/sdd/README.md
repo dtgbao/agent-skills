@@ -1,10 +1,10 @@
 # Spec-Driven Development
 
-The `sdd` plugin writes a spec before any code. The user approves each spec file at a gate. Then the plugin runs the tasks of the spec.
+The `sdd` plugin writes a spec before any code. The user approves each spec file at a gate. Then the plugin runs the tasks of the spec and reviews the code.
 
 ```text
-feature:  brief.md → requirements.md → design.md → tasks.md → run   (Design-First writes design.md before requirements.md)
-bugfix:   bugfix.md → design.md → tasks.md → run
+feature:  brief.md → requirements.md → design.md → tasks.md → run → review.md   (Design-First writes design.md before requirements.md)
+bugfix:   bugfix.md → design.md → tasks.md → run → review.md
 ```
 
 Specs live in `docs/specs/<name>/`. Commit them with the code.
@@ -18,7 +18,7 @@ copilot plugin install sdd@bao-plugins  # GitHub Copilot
 
 For Cursor, Codex and Devin, see the root [README](../../README.md).
 
-In all harnesses except Claude Code, run `/spec-setup` one time after you install the plugin. Run it again after each plugin update. Until you run it, `spec-new`, `spec-analyze` and `spec-run` stop at the setup gate.
+In all harnesses except Claude Code, run `/spec-setup` one time after you install the plugin. Run it again after each plugin update. Until you run it, `spec-new`, `spec-analyze`, `spec-run` and `spec-review` stop at the setup gate.
 
 ## Skills
 
@@ -28,9 +28,10 @@ In all harnesses except Claude Code, run `/spec-setup` one time after you instal
 | `spec-analyze` | `<name>` | Reviews all requirements together. Finds conflicts, ambiguity, missing edge and failure cases, and scope that does not match the brief. |
 | `spec-sync` | `<name>` | Makes `tasks.md` agree with edited upstream artifacts and with code that already exists. |
 | `spec-run` | `<name> [task-id] [--mode single\|waves] [--optional]` | Runs tasks one at a time, or in parallel waves with subagents. Runs the `Verify:` command of each slice. |
+| `spec-review` | `<name> [--base <ref>]` | Reviews the code change of the spec on three axes: spec, standards and blast radius. Writes `review.md`. Each finding becomes a fix leaf, a new criterion or a waiver. |
 | `spec-setup` | `[harness]` | Lets the user pick a model for each subagent from the model list of the harness. Writes user-level agent files in the format of the harness. |
 
-Only the user can start these five skills. The command form depends on the harness:
+Only the user can start these six skills. The command form depends on the harness:
 
 | Harness | Example |
 |---|---|
@@ -42,12 +43,14 @@ Only the user can start these five skills. The command form depends on the harne
 
 | Term | Meaning |
 |---|---|
-| artifact | One spec file: `brief.md`, `requirements.md`, `bugfix.md`, `design.md` or `tasks.md`. |
+| artifact | One spec file: `brief.md`, `requirements.md`, `bugfix.md`, `design.md`, `tasks.md` or `review.md`. |
 | phase | The state of one artifact in `.spec.json`: `pending`, `draft`, `approved` or `stale`. |
 | gate | A hard stop after one artifact. The user approves it or asks for changes. |
 | slice | A top-level group in `tasks.md`. It builds one observable behavior end to end. |
 | leaf (task) | One unit of work inside a slice, with the id `N.M`. |
 | wave | A set of leaves that touch different files and can run at the same time. |
+| change | The code difference that `spec-review` reviews: the base compared to the working tree, without the spec files. |
+| finding | One defect in `review.md`, with a severity, a route and a decision. |
 
 The full list is in [`shared/harness.md`](shared/harness.md).
 
@@ -56,18 +59,20 @@ The full list is in [`shared/harness.md`](shared/harness.md).
 ```text
 plugin.json                                   Agent Plugins manifest (Codex, Copilot, Cursor)
 .claude-plugin/plugin.json                    Claude Code manifest (Devin reads it too)
-skills/spec-{new,analyze,sync,run,setup}/
+skills/spec-{new,analyze,sync,run,review,setup}/
   SKILL.md                                    user-invoked, so no description loads into context
   agents/openai.yaml                          stops implicit invocation in Codex
 skills/spec-setup/scripts/setup.py            lists harness models, writes agent files and ~/.config/sdd/setup.json
 agents/spec-task-runner.md                    does one task for each dispatch
 agents/spec-analyst.md                        reviews requirements, read-only
 agents/spec-scout.md                          maps code and its record for discovery, read-only
+agents/spec-reviewer.md                       reviews the code change on one or more axes, read-only
 shared/                                       plain files that the skills read
   harness.md                                  terms, root path, input, ask, dispatch and setup gate rules
   discovery.md                                scout, hypothesis, interview and directions, then brief.md
   state.md  gate.md  ears.md  correctness.md
   workflows/  artifacts/
+  review/                                     one file for each review axis: spec, standards, blast radius
 evals/                                        eval cases, fixture, runner and grader
 ```
 
@@ -77,7 +82,7 @@ evals/                                        eval cases, fixture, runner and gr
 |---|---|
 | File paths | `<root>` is two levels above each `SKILL.md`. The skills do not use `${CLAUDE_PLUGIN_ROOT}`, because only Claude Code puts a value in it in skill text. |
 | Subagents | The skill tries a named agent first. `/spec-setup` writes named agents in each harness, and Claude Code and Devin also load the plugin agents. Next it tries a general subagent with the agent file as its prompt. Last, the skill does the work itself. |
-| Subagent model | The plugin agent files hold a tier alias: `haiku` for the scout, `sonnet` for the task runner. Only Claude Code changes the alias to a model. All other harnesses need `/spec-setup` first. |
+| Subagent model | The plugin agent files hold a tier alias: `haiku` for the scout, `sonnet` for the task runner. Only Claude Code changes the alias to a model. All other harnesses need `/spec-setup` first. The analyst and the reviewer have no alias, so the harness picks their model. Claude Code uses the parent model. Devin uses its default subagent model. A model ID from `/spec-setup` overrides this. |
 | Questions | The skill uses the structured question tool when the harness has one. Else it writes the question as plain text. |
 | Arguments | The skill uses `$ARGUMENTS` when the harness puts a value in it. Else it uses the text typed with the command. |
 | User-only invocation | `disable-model-invocation` (Claude Code, Cursor, Copilot), `triggers: [user]` (Devin), `agents/openai.yaml` (Codex). |
@@ -90,15 +95,19 @@ evals/                                        eval cases, fixture, runner and gr
 - The shared files live outside the skill system. The skills read them without a description.
 - Each workflow file loads only when the user picks that workflow.
 - Each step ends on a Done-when line. The agent can test that line.
-- When the idea touches existing code, discovery dispatches `spec-scout` first. The scout maps the owner, the flow and prior art. It reads the record (commits, PRs) to find why the code is the way it is. Code facts come from the scout report. The interview asks the user only about intent.
-- Discovery shows a hypothesis with a confidence percentage. The user accepts or corrects the scout map.
+- When the idea touches existing code, discovery dispatches `spec-scout` first. The scout maps the owner, the flow and prior art. It reads the record (commits, PRs) to find why the code is the way it is. It also searches the full log for each noun of the idea, so it finds code that the team removed. Code facts come from the scout report. The interview asks the user only about intent.
+- Discovery shows a hypothesis with a confidence percentage. The user accepts or changes the scout map.
 - Discovery asks one question in each call, and each question has a guess. The interview stops when the agent can predict the next three answers.
 - `brief.md` holds the intent and a Not Doing list. The requirements and the design check their scope against it.
 - `design.md` shows a project hierarchy for a new project and a module hierarchy for a new feature or module. The visuals follow the smallest-view rules in `shared/artifacts/design.md`.
 - The tasks are vertical slices. The tracer bullet comes first, then the slice with the highest risk. Each slice runs end to end and ends on a `Verify:` line.
 - A subagent sees one task or one document. It does not see the later steps.
+- `spec-review` is a separate command, so the reviewer starts in a context that did not write the code. `spec-run` records the commit before the first task as `base`. The change is the base compared to the working tree.
+- The review has three axes, and each axis file loads only in the reviewer. The spec axis gives a verdict to each criterion. The standards axis uses the repository rules and a baseline of 12 code smells. The blast radius axis looks for breakage that a symbol search does not show.
+- Each finding needs a rule, a `path:line` and a proof level. A finding at level 4 has a command that ran on the real code.
+- Each finding has a route. A code defect becomes a fix leaf in a `Review fixes` slice of `tasks.md`. A case that the spec missed becomes a new criterion, and `spec-sync` adds its leaves. The next `spec-review` is a delta review.
 - Model IDs are different in each harness, and each harness knows only its own IDs. `/spec-setup` lists the models from the harness CLI. It recommends a light model for `spec-scout` and a medium model for `spec-task-runner`. It writes agent files with a version stamp.
-- Setup gate: outside Claude Code, `spec-new`, `spec-analyze` and `spec-run` stop until `/spec-setup` ran for the installed plugin version. Claude Code runs the plugin agents as they ship.
+- Setup gate: outside Claude Code, `spec-new`, `spec-analyze`, `spec-run` and `spec-review` stop until `/spec-setup` ran for the installed plugin version. Claude Code runs the plugin agents as they ship.
 
 ## Test locally
 

@@ -10,6 +10,7 @@ A gate is a hard stop after one artifact. Do not write the next artifact until t
    | requirements | number of requirements, number of criteria |
    | design | number of components, number of properties |
    | tasks | number of slices, number of leaves |
+   | review | the verdict, the number of findings for each severity, the number of waived findings |
 
 2. **Ask for a decision.** Options: Approve | Request changes. At the requirements gate, add a third option: Analyze first. This option runs the `/spec-analyze` steps.
 3. **Apply changes.** If the user picks Request changes, ask what to change. Edit the artifact. Then go back to step 1.

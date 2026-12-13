@@ -1,20 +1,20 @@
 {
 	"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
 	"name": "sdd",
-	"version": "1.3.0",
-	"description": "Spec-driven development: a brief, then requirements or a bug analysis, a design and vertical-slice tasks. The user approves each artifact at a gate. The plugin also analyzes requirements, syncs tasks with code, runs tasks in parallel waves, writes property-based tests and sets a model for each subagent.",
+	"version": "1.4.0",
+	"description": "Spec-driven development: a brief, then requirements or a bug analysis, a design and vertical-slice tasks. The user approves each artifact at a gate. The plugin also analyzes requirements, syncs tasks with code, runs tasks in parallel waves, reviews the code against the spec, writes property-based tests and sets a model for each subagent.",
 	"author": {
 		"name": "Bao Dang",
 		"url": "https://github.com/dtgbao"
 	},
 	"repository": "https://github.com/dtgbao/agent-skills",
-	"keywords": ["spec-driven", "requirements", "EARS", "design", "tasks", "property-based-testing", "subagents"],
+	"keywords": ["spec-driven", "requirements", "EARS", "design", "tasks", "code-review", "property-based-testing", "subagents"],
 	"extensions": {
 		"com.openai.codex": {
 			"interface": {
 				"displayName": "Spec-Driven Development",
-				"shortDescription": "Write gated specs, then run their tasks.",
-				"longDescription": "An interview gives a shared brief. Then the agent writes requirements or a bug analysis in EARS, a design with correctness properties, and a task graph of vertical slices. The user approves each artifact at a gate. The plugin finds gaps in requirements, syncs tasks with edits and existing code, and runs tasks one at a time or in parallel waves. It picks a model for each subagent from the model list of the harness.",
+				"shortDescription": "Write gated specs, run their tasks, then review the code.",
+				"longDescription": "An interview gives a shared brief. Then the agent writes requirements or a bug analysis in EARS, a design with correctness properties, and a task graph of vertical slices. The user approves each artifact at a gate. The plugin finds gaps in requirements, syncs tasks with edits and existing code, and runs tasks one at a time or in parallel waves. It reviews the code against the spec and writes a review report. It picks a model for each subagent from the model list of the harness.",
 				"developerName": "dtgbao",
 				"category": "Productivity",
 				"capabilities": ["Interactive", "Read", "Write"],
@@ -22,7 +22,8 @@
 				"defaultPrompt": [
 					"Start a Requirements-First spec for this feature.",
 					"Write a bugfix spec for this defect before any fix.",
-					"Run the approved tasks for this spec in parallel waves."
+					"Run the approved tasks for this spec in parallel waves.",
+					"Review the code of this spec and write the review report."
 				]
 			}
 		}

@@ -9,7 +9,7 @@ Each term has one meaning in every sdd file.
 | Term | Meaning |
 |---|---|
 | spec | The folder `docs/specs/<name>/` and the artifacts in it. |
-| artifact | One spec file: `brief.md`, `requirements.md`, `bugfix.md`, `design.md` or `tasks.md`. |
+| artifact | One spec file: `brief.md`, `requirements.md`, `bugfix.md`, `design.md`, `tasks.md` or `review.md`. |
 | phase | The state of one artifact in `.spec.json`: `pending`, `draft`, `approved` or `stale`. |
 | gate | A hard stop after one artifact. The user approves the artifact or asks for changes. The rules are in `<root>/shared/gate.md`. |
 | criterion | One numbered acceptance criterion (`N.M`) in `requirements.md` or `bugfix.md`. |
@@ -19,6 +19,9 @@ Each term has one meaning in every sdd file.
 | wave | A set of leaves that can run at the same time. The waves are in the `## Task Dependency Graph` JSON. |
 | checkpoint | A top-level item in `tasks.md` that runs the tests and asks the user about open questions. |
 | scout report | The report that the `spec-scout` agent returns. It holds the code facts for discovery. |
+| change | The code difference that `/spec-review` reviews: the base compared to the working tree, without the spec files. |
+| axis | One point of view of a review: spec, standards or blast radius. The rules are in `<root>/shared/review/`. |
+| finding | One defect in `review.md`. It has a severity, a route and a decision. |
 | ask | Put a question to the user. The method is in the Ask section. |
 | dispatch | Run a subagent. The method is in the Dispatch section. |
 | `<root>` | The plugin root folder. The method to find it is in the Root section. |
@@ -39,7 +42,7 @@ Each term has one meaning in every sdd file.
 
 To ask, use the structured question tool of the harness. In Claude Code, this tool is `AskUserQuestion`. In Devin, this tool is `ask_user_question`. Give the listed options as the choices.
 
-If the harness has no question tool, do these steps:
+If the harness has no question tool, or the tool returns no answer, do these steps:
 
 1. Write the question and the options as a numbered list in plain text.
 2. Stop.
@@ -49,8 +52,8 @@ If the harness has no question tool, do these steps:
 
 To dispatch `<agent>`, run one subagent with the instructions in `<root>/agents/<agent>.md`. A dispatch step is an explicit request from the user to run that subagent. Use the first method that works:
 
-1. Run the named agent `<agent>`, which `/spec-setup` writes. In Claude Code, you can also run the plugin agent `sdd:<agent>`.
-2. Run a general subagent. Its prompt is the body of `<root>/agents/<agent>.md` plus the inputs from the caller. Do not set `model`. The subagent then runs on the parent model.
+1. Run the named agent `<agent>`, which `/spec-setup` writes. In Claude Code, you can also run the plugin agent `sdd:<agent>`. In Devin, the named agent is the subagent profile `<agent>`.
+2. Run a general subagent. Its prompt is the body of `<root>/agents/<agent>.md` plus the inputs from the caller. Do not set `model`. The harness then picks the model.
 3. Only if the harness has no subagent tool, do the work yourself. Follow the agent file and do one item at a time. Use the report format of the agent file.
 
 Every dispatch gives `<root>` to the subagent as an absolute path.
@@ -61,7 +64,7 @@ Each plugin agent file holds a tier alias in its `model` field:
 
 - `haiku` is the light tier.
 - `sonnet` is the medium tier.
-- No `model` field means that the agent runs on the parent model.
+- No `model` field means that the harness picks the model. Claude Code uses the parent model. Devin uses its default subagent model.
 
 Only Claude Code changes the alias in an agent file to a model. Devin changes it to an old model or to the parent model. Other harnesses get valid model IDs only from `/spec-setup`.
 

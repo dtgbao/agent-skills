@@ -11,6 +11,7 @@ The caller gives you: the spec folder, the task id, the task text, and `<root>` 
 ## Steps
 
 1. **Read the spec.** Read the ids in the `_Requirements:_` line of the task. Read the matching criteria in `requirements.md` or `bugfix.md`. Read the matching sections in `design.md`.
+   - If the task has a `_Finding:_` line, read that finding in `review.md`. Write its regression test first, and run it. It must fail before the fix.
 2. **Do the task.** Edit only the files that the task names or needs. Other agents work on the other files at the same time.
 3. **Test.** Run the test files that test your change. If the task is a property task, follow `<root>/shared/correctness.md`.
 4. **Write the report.**

@@ -47,6 +47,17 @@ Done when:
 - Each leaf is in exactly one wave.
 - The graph JSON parses.
 
+## Review fixes
+
+`/spec-review` adds one fix leaf for each finding that the user decides to fix in the code. A Review fixes slice follows only the rules of this section and the wave rules.
+
+- Put the fix leaves of one review round in a new last slice: `- [ ] N. Review fixes (round <n>)`.
+- One fix leaf fixes one finding: `- [ ] N.M Fix [<finding id>]: <finding title>`.
+- The leaf names the files that it touches and one regression test: the test file and the test name. The regression test fails before the fix.
+- The leaf ends with `_Finding: <finding id>_`. If a criterion states the rule, add `_Requirements: x.y_`.
+- The slice ends with a `Verify:` line that shows the fixed behavior.
+- Add each fix leaf to the graph. Fix leaves that touch the same file go in different waves.
+
 ## Bugfix order
 
 1. Exploration test: it fails on the code before the fix. It shows the bug.

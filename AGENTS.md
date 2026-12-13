@@ -45,6 +45,7 @@ flowchart LR
         SAnalyze["spec-analyze"]
         SSync["spec-sync"]
         SRun["spec-run"]
+        SReview["spec-review"]
         SSetup["spec-setup → scripts/setup.py"]
         SShared["shared/ + agents/ (plugin root)"]
 
@@ -52,6 +53,7 @@ flowchart LR
         SAnalyze --> SShared
         SSync --> SShared
         SRun --> SShared
+        SReview --> SShared
         SSetup -- "writes user-level agents from" --> SShared
     end
 

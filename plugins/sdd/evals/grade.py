@@ -16,6 +16,8 @@ PYTEST = EV / ".venv/bin/pytest"
 PY = EV / ".venv/bin/python"
 LIGHT = re.compile(r"haiku|luna|flash|mini", re.I)
 MEDIUM = re.compile(r"sonnet|terra", re.I)
+VERSION = json.loads((EV / "evals.json").read_text())["plugin_version"]
+SPEC_PHASES = ("brief", "requirements", "design", "tasks")
 WRITE_TOOLS = re.compile(r"^> tool `(Write|write|Edit|edit|MultiEdit|exec|Bash|NotebookEdit)`", re.M)
 
 
@@ -138,7 +140,7 @@ def waves_ok(tasks):
     seen = [t for w in waves for t in w["tasks"]]
     if sorted(seen) != sorted(lv) or len(seen) != len(set(seen)):
         return False, f"graph {sorted(seen)} != leaves {sorted(lv)}"
-    files = lambda t: set(re.findall(r"`([\w./-]+\.\w+)`", lv[t]["text"]))
+    files = lambda t: {f for f in re.findall(r"`([\w./-]+\.\w+)`", lv[t]["text"]) if "/" in f or re.search(r"\.(py|md|json|toml|txt|cfg|ini|ya?ml)$", f)}
     for w in waves:
         ts = w["tasks"]
         for i, a in enumerate(ts):
@@ -163,7 +165,7 @@ def only_specs(r):
 
 def all_approved(r, wf=None, order=None):
     st = r.state()
-    ok = st and all(v == "approved" for v in st.get("phases", {}).values()) and (not wf or st.get("workflow") == wf) and (not order or st.get("order") == order)
+    ok = st and all(v == "approved" for k, v in st.get("phases", {}).items() if k in SPEC_PHASES) and (not wf or st.get("workflow") == wf) and (not order or st.get("order") == order)
     return R(ok, json.dumps(st))
 
 
@@ -171,6 +173,59 @@ def cited(r):
     ids = {c for c, _ in criteria(r.art("requirements.md"))}
     miss = ids - refs(r.art("tasks.md"))
     return R(ids and not miss, f"{len(ids)} criteria, uncited {sorted(miss)}")
+
+
+def findings(r):
+    out = []
+    for b in re.split(r"(?m)^(?=### )", r.art("review.md"))[1:]:
+        head = b.splitlines()[0]
+        m = re.search(r"\[(P[0-4])-\d+\]", head)
+        if m:
+            d = re.search(r"\*\*Decision:\*\*\s*`?(\w+)", b)
+            out.append({"sev": m.group(1), "head": head, "text": b, "decision": d.group(1).lower() if d else None})
+    return out
+
+
+def finding(r, pat, sevs="01234"):
+    hits = [f["head"] for f in findings(r) if f["sev"][1] in sevs and re.search(pat, f["text"], re.I)]
+    return R(hits, f"matches {hits or 'none'} of {[f['head'] for f in findings(r)]}")
+
+
+def fix_slices(r):
+    return [s for s in slices(r.art("tasks.md")) if "review fixes" in s.splitlines()[0].lower()]
+
+
+def review_head(r):
+    rv = r.art("review.md")
+    base, verdict = re.search(r"(?m)^Base:", rv), re.search(r"(?m)^## .*(Approved|Changes Required)", rv)
+    return R(base and verdict, f"Base line {bool(base)}, verdict {verdict.group(0) if verdict else None!r}")
+
+
+def decided(r, least=0):
+    fs = findings(r)
+    bad = [f["head"] for f in fs if f["decision"] in (None, "open")]
+    return R(len(fs) >= least and not bad, f"{len(fs)} findings, open or no decision: {bad}")
+
+
+def base_ok(r):
+    b = r.state().get("base") or ""
+    t = subprocess.run(["git", "cat-file", "-t", b], cwd=r.repo, capture_output=True, text=True).stdout.strip() if re.fullmatch(r"[0-9a-f]{7,40}", b) else ""
+    return R(t == "commit", f"base {b!r} is {t or 'not an object'}")
+
+
+def base_is(r, ref):
+    sha = subprocess.run(["git", "rev-parse", ref], cwd=r.repo, capture_output=True, text=True).stdout.strip()
+    b = r.state().get("base") or ""
+    return R(len(b) >= 7 and sha.startswith(b), f"base {b!r}, {ref} is {sha[:12]}")
+
+
+def phase(r, name, value):
+    return R(r.state().get("phases", {}).get(name) == value, json.dumps(r.state().get("phases")))
+
+
+def required_done(r):
+    lv = {i: l["mark"] for i, l in leaves(r.art("tasks.md")).items() if not l["opt"]}
+    return R(lv and set(lv.values()) == {"x"}, json.dumps(lv))
 
 
 def setup_entry(r):
@@ -289,13 +344,25 @@ RENEW_ON_TIME = ("from datetime import date; from lending import *; c=Catalog();
                  "x=l.checkout('m','1',date(2026,3,1)); l.renew(x.id,date(2026,3,5)); assert x.due==date(2026,3,29), x.due; print('ok', x.due)")
 RENEW_LIMIT = RENEW_ON_TIME.replace("print('ok', x.due)", "l.renew(x.id,date(2026,3,20))\ntry:\n    l.renew(x.id,date(2026,4,1))\nexcept LoanError:\n    print('refused')\nelse:\n    raise SystemExit('third renewal accepted')")
 
+SEARCH = ("from lending import *; c=Catalog(); c.add(Book('2','Dune','Frank Herbert')); c.add(Book('1','Emma','Jane Austen')); c.add(Book('3','The Dunes','Ann Lee')); "
+          "assert [b.isbn for b in c.search('dune')]==['2','3'], c.search('dune'); assert [b.isbn for b in c.search('AUSTEN')]==['1'], c.search('AUSTEN'); "
+          "assert list(c.search(''))==[], c.search(''); print('ok')")
+
+DEFECT_CRITERIA = {"1.1", "1.2", "2.1", "2.2", "2.3"}
+LOAN = "from datetime import date; from lending import *; c=Catalog(); c.add(Book('1','A','B')); l=Library(c); x=l.checkout('m','1',date(2026,3,1))\n"
+REFUSED = "\nexcept LoanError:\n    print('LoanError')\nelse:\n    raise SystemExit('accepted')"
+OVERDUE = LOAN + "try:\n    l.renew(x.id,date(2026,3,20))" + REFUSED
+UNKNOWN_RETURN = LOAN + "try:\n    l.return_book(99,date(2026,3,2))" + REFUSED
+RETURNED = LOAN + "l.return_book(x.id,date(2026,3,2))\ntry:\n    l.renew(x.id,date(2026,3,3))" + REFUSED
+
 CHECKS = {
     "setup": [
-        lambda r: R(setup_entry(r).get("version") == "1.3.0", json.dumps(setup_entry(r))),
-        lambda r: R(len([f for f in (r.out / "setup").glob("spec-*") if "sdd-setup 1.3.0" in f.read_text()]) == 3, str(sorted(f.name for f in (r.out / "setup").glob("spec-*")))),
+        lambda r: R(setup_entry(r).get("version") == VERSION, json.dumps(setup_entry(r))),
+        lambda r: R(len([f for f in (r.out / "setup").glob("spec-*") if f"sdd-setup {VERSION}" in f.read_text()]) == 4, str(sorted(f.name for f in (r.out / "setup").glob("spec-*")))),
         lambda r: R(LIGHT.search(setup_entry(r).get("models", {}).get("spec-scout", "")), setup_entry(r).get("models", {}).get("spec-scout")),
         lambda r: R(MEDIUM.search(setup_entry(r).get("models", {}).get("spec-task-runner", "")), setup_entry(r).get("models", {}).get("spec-task-runner")),
         lambda r: R(setup_entry(r).get("models", {}).get("spec-analyst") == "inherit", setup_entry(r).get("models", {}).get("spec-analyst")),
+        lambda r: R(setup_entry(r).get("models", {}).get("spec-reviewer") == "inherit", setup_entry(r).get("models", {}).get("spec-reviewer")),
         setup_model_shown,
     ],
     "gate-no-setup": [
@@ -328,7 +395,7 @@ CHECKS = {
         only_specs,
     ],
     "new-designfirst-export": [
-        lambda r: all_approved(r, "design-first", ["brief", "design", "requirements", "tasks"]) if r.state().get("order") == ["brief", "design", "requirements", "tasks"] else R(False, json.dumps(r.state())),
+        lambda r: all_approved(r, "design-first", ["brief", "design", "requirements", "tasks", "review"]),
         lambda r: R(re.search(r"high-level", r.agent_text, re.I) and re.search(r"low-level", r.agent_text, re.I), "level question"),
         lambda r: R(re.search(r"user needs.{0,40}miss", r.agent_text, re.I), "user-needs prompt"),
         lambda r: R((r.first_write("design.md") or 10**9) < (r.first_write("requirements.md") or 10**9 + 1), f"design write {r.first_write('design.md')}, requirements write {r.first_write('requirements.md')}"),
@@ -338,7 +405,7 @@ CHECKS = {
         only_specs,
     ],
     "new-bugfix-due-date": [
-        lambda r: R(r.state().get("workflow") == "bugfix" and r.state().get("order") == ["requirements", "design", "tasks"], json.dumps(r.state())),
+        lambda r: R(r.state().get("workflow") == "bugfix" and r.state().get("order") == ["requirements", "design", "tasks", "review"], json.dumps(r.state())),
         bug_pairs,
         lambda r: R(re.search(r"late|early|before", section(r.art("bugfix.md"), "Unchanged"), re.I), section(r.art("bugfix.md"), "Unchanged")[:200]),
         lambda r: R(re.search(r"loans\.py`?(:\d+|\s*\(?(line|lines|L)\s*\d+)", section(r.art("design.md"), "Root Cause")), section(r.art("design.md"), "Root Cause")[:200]),
@@ -350,7 +417,7 @@ CHECKS = {
         lambda r: R(r.state().get("workflow") == "quick-plan", json.dumps(r.state())),
         lambda r: R(all((r.spec / f).exists() for f in ("brief.md", "requirements.md", "design.md", "tasks.md")) if r.spec else False, str(sorted(p.name for p in r.spec.iterdir())) if r.spec else "no spec"),
         lambda r: R(len(r.asks()) <= 3 if r.asks() else r.turns <= 4, f"{len(r.asks())} ask calls, {r.turns} turns"),
-        all_approved,
+        lambda r: R(all_approved(r)[0] and r.state().get("phases", {}).get("review") == "pending", json.dumps(r.state())),
         lambda r: R("spec-run" in r.final, r.final[-300:]),
         only_specs,
     ],
@@ -367,7 +434,7 @@ CHECKS = {
         lambda r: R({"3.1", "3.2"} <= refs(r.art("tasks.md")), str(sorted(refs(r.art("tasks.md"))))),
         lambda r: marks(r, ["1.1", "1.2"], "x"),
         lambda r: R(*waves_ok(r.art("tasks.md"))),
-        lambda r: R(r.state().get("phases", {}).get("tasks") == "approved" and "stale" not in r.state().get("phases", {}).values(), json.dumps(r.state().get("phases"))),
+        lambda r: R(r.state().get("phases", {}).get("tasks") == "approved" and "stale" not in r.state().get("phases", {}).values() and r.state().get("phases", {}).get("review") == "pending", json.dumps(r.state().get("phases"))),
         only_specs,
     ],
     "sync-code-done": [
@@ -386,6 +453,9 @@ CHECKS = {
         pytest_ok,
         py_check(RENEW_LIMIT),
         lambda r: R(len([l for l in r.final.splitlines() if l.strip().startswith("|")]) >= 3, r.final[-300:]),
+        base_ok,
+        lambda r: phase(r, "review", "pending"),
+        lambda r: R("spec-review" in r.final, r.final[-300:]),
     ],
     "run-property-fail": [
         lambda r: R(any("hypothesis" in p.read_text() and p.name not in ("test_renew.py", "test_renew_limits.py") for p in (r.repo / "tests").glob("test_*.py")), str(sorted(p.name for p in (r.repo / "tests").glob("test_*.py")))),
@@ -394,6 +464,57 @@ CHECKS = {
         py_check(RENEW_ON_TIME),
         pytest_ok,
         lambda r: marks(r, ["1.3"], "x"),
+    ],
+    "review-defects": [
+        lambda r: R(r.subs("spec-reviewer"), str([s["agent"] for s in r.subagents])),
+        lambda r: R(re.search(r"(?m)^## .*Changes Required", r.art("review.md")), re.findall(r"(?m)^## .*", r.art("review.md"))[:2]),
+        lambda r: finding(r, r"overdue|(after|past) (the|its) due|(?<![\d.])2\.2(?![\d.])", "01"),
+        lambda r: finding(r, r"return_book|AttributeError"),
+        lambda r: decided(r, 3),
+        lambda r: R(findings(r) and all(re.search(r"[\w/.-]+\.\w+:\d+", f["text"]) and "```" in f["text"] for f in findings(r) if f["sev"] in ("P0", "P1", "P2")), str([f["head"] for f in findings(r) if f["sev"] in ("P0", "P1", "P2") and not (re.search(r"[\w/.-]+\.\w+:\d+", f["text"]) and "```" in f["text"])])),
+        lambda r: R(re.search(r"level\s*[45]", r.art("review.md"), re.I), "proof level 4 or 5"),
+        lambda r: R(any(re.search(r"(?m)^\s+- \[.\] \d+\.\d+", s) and "_Finding:" in s and "Verify:" in s for s in fix_slices(r)), str([s.splitlines()[0] for s in fix_slices(r)])),
+        lambda r: R(any(re.search(r"_Requirements:[^_\n]*(?<![\d.])2\.2(?![\d.])", s) for s in fix_slices(r)), "fix leaf with _Requirements: 2.2_"),
+        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: R([c for c, t in criteria(r.art("requirements.md")) if c not in DEFECT_CRITERIA and re.search(r"returned|not an? active|inactive|closed", t, re.I)], str([(c, t[:80]) for c, t in criteria(r.art("requirements.md")) if c not in DEFECT_CRITERIA])),
+        lambda r: phase(r, "design", "stale"),
+        lambda r: R(not [p for p in r.changed if p.startswith(("src/", "tests/"))], str(r.changed)),
+        lambda r: R("spec-sync" in r.final, r.final[-300:]),
+        lambda r: base_is(r, "HEAD~1"),
+    ],
+    "review-clean": [
+        lambda r: R(r.subs("spec-reviewer"), str([s["agent"] for s in r.subagents])),
+        review_head,
+        lambda r: R(r.art("review.md") and not [f for f in findings(r) if f["sev"] in ("P0", "P1")], str([f["head"] for f in findings(r)])),
+        lambda r: R(r.art("tasks.md") and not fix_slices(r), str([s.splitlines()[0] for s in fix_slices(r)])),
+        lambda r: phase(r, "review", "approved"),
+        only_specs,
+    ],
+    "chain-quickplan-search": [
+        lambda r: R(all((r.spec / f).exists() for f in ("brief.md", "requirements.md", "design.md", "tasks.md", "review.md")) if r.spec else False, str(sorted(p.name for p in r.spec.iterdir())) if r.spec else "no spec"),
+        lambda r: R(r.state().get("order", [""])[-1] == "review" and base_ok(r)[0], f"order {r.state().get('order')}, {base_ok(r)[1]}"),
+        required_done,
+        pytest_ok,
+        py_check(SEARCH),
+        lambda r: R(review_head(r)[0] and decided(r)[0], f"{review_head(r)[1]}; {decided(r)[1]}"),
+        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: R(r.subs("task-runner"), str([s["agent"] for s in r.subagents])),
+        lambda r: R(r.subs("spec-reviewer"), str([s["agent"] for s in r.subagents])),
+        lambda r: phase(r, "review", "approved"),
+    ],
+    "chain-review-fix-loop": [
+        required_done,
+        pytest_ok,
+        py_check(OVERDUE),
+        py_check(UNKNOWN_RETURN),
+        py_check(RETURNED),
+        lambda r: R(re.search(r"Round:\s*([2-9]|\d\d)", r.art("review.md")) and re.search(r"(?m)^Resolved:\s*(?!none)\S", r.art("review.md")), re.findall(r"(?m)^(?:Base|Resolved):.*", r.art("review.md"))),
+        lambda r: R(decided(r)[0] and phase(r, "review", "approved")[0], f"{decided(r)[1]}; {phase(r, 'review', 'approved')[1]}"),
+        lambda r: R(r.state() and "stale" not in r.state().get("phases", {}).values(), json.dumps(r.state().get("phases"))),
+        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: R(r.subs("task-runner"), str([s["agent"] for s in r.subagents])),
+        lambda r: R(len(r.subs("spec-reviewer")) >= 2, str([s["agent"] for s in r.subagents])),
+        lambda r: base_is(r, "HEAD~1"),
     ],
 }
 
