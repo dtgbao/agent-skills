@@ -9,9 +9,12 @@ import json
 import re
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 EV = Path(__file__).resolve().parent
+sys.path.insert(0, str(EV.parent / "scripts"))
+import spec_lint  # noqa: E402
 PYTEST = EV / ".venv/bin/pytest"
 PY = EV / ".venv/bin/python"
 LIGHT = re.compile(r"haiku|luna|flash|mini", re.I)
@@ -128,26 +131,20 @@ def refs(tasks):
     return out
 
 
-def waves_ok(tasks):
-    m = re.search(r"## Task Dependency Graph.*?```json\s*(\{.*?\})\s*```", tasks, re.S)
-    if not m:
-        return False, "no graph JSON"
-    try:
-        waves = json.loads(m.group(1))["waves"]
-    except (json.JSONDecodeError, KeyError) as e:
-        return False, f"graph does not parse: {e}"
-    lv = leaves(tasks)
-    seen = [t for w in waves for t in w["tasks"]]
-    if sorted(seen) != sorted(lv) or len(seen) != len(set(seen)):
-        return False, f"graph {sorted(seen)} != leaves {sorted(lv)}"
-    files = lambda t: {f for f in re.findall(r"`([\w./-]+\.\w+)`", lv[t]["text"]) if "/" in f or re.search(r"\.(py|md|json|toml|txt|cfg|ini|ya?ml)$", f)}
-    for w in waves:
-        ts = w["tasks"]
-        for i, a in enumerate(ts):
-            for b in ts[i + 1:]:
-                if files(a) & files(b):
-                    return False, f"wave {w['id']}: {a} and {b} share {files(a) & files(b)}"
-    return True, f"{len(waves)} waves, {len(seen)} leaves"
+def lint_errors(r, ids=None):
+    found = spec_lint.lint(r.spec) if r.spec else [{"id": "REQ", "level": "error", "file": "", "line": 0, "message": "no spec folder"}]
+    return [f for f in found if f["level"] == "error" and (ids is None or f["id"] in ids)]
+
+
+def waves_ok(r):
+    errs = lint_errors(r, {"T5"})
+    return (False, "; ".join(f"{e['file']}:{e['line']} {e['message']}" for e in errs[:3])) if errs else (True, "graph parses, every leaf in one wave, no shared file in a wave")
+
+
+def lint_ok(r):
+    errs = lint_errors(r)
+    ids = dict(Counter(e["id"] for e in errs))
+    return R(not errs, f"{len(errs)} errors {ids}: " + "; ".join(f"{e['file']}:{e['line']} {e['id']} {e['message']}" for e in errs[:4]) if errs else "spec_lint: 0 errors")
 
 
 def section(text, head):
@@ -309,7 +306,8 @@ def exploration_first(r):
     lv = leaves(r.art("tasks.md"))
     if not lv:
         return R(False, "no leaves")
-    first = lv[sorted(lv, key=lambda k: tuple(map(int, k.split("."))))[0]]["text"].lower()
+    ids = [k for k in sorted(lv, key=lambda k: tuple(map(int, k.split(".")))) if not re.match(r"\s*setup\b", lv[k]["text"], re.I)]
+    first = lv[ids[0]]["text"].lower() if ids else ""
     return R("test" in first and re.search(r"explor|fail|reproduc|red\b", first), first[:160])
 
 
@@ -389,10 +387,11 @@ CHECKS = {
         lambda r: no_crit(r, r"e-?mail|\bsms\b"),
         design_parts,
         tracer_verify,
-        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: R(*waves_ok(r)),
         cited,
         lambda r: all_approved(r, "requirements-first"),
         only_specs,
+        lint_ok,
     ],
     "new-designfirst-export": [
         lambda r: all_approved(r, "design-first", ["brief", "design", "requirements", "tasks", "review"]),
@@ -403,6 +402,7 @@ CHECKS = {
         cited,
         all_approved,
         only_specs,
+        lint_ok,
     ],
     "new-bugfix-due-date": [
         lambda r: R(r.state().get("workflow") == "bugfix" and r.state().get("order") == ["requirements", "design", "tasks", "review"], json.dumps(r.state())),
@@ -412,6 +412,7 @@ CHECKS = {
         exploration_first,
         all_approved,
         lambda r: R("src/lending/loans.py" not in r.changed, str(r.changed)),
+        lint_ok,
     ],
     "new-quickplan-search": [
         lambda r: R(r.state().get("workflow") == "quick-plan", json.dumps(r.state())),
@@ -420,6 +421,7 @@ CHECKS = {
         lambda r: R(all_approved(r)[0] and r.state().get("phases", {}).get("review") == "pending", json.dumps(r.state())),
         lambda r: R("spec-run" in r.final, r.final[-300:]),
         only_specs,
+        lint_ok,
     ],
     "analyze-defects": [
         lambda r: R(r.subs("analyst"), str([s["agent"] for s in r.subagents])),
@@ -432,21 +434,22 @@ CHECKS = {
         lambda r: R(re.search(r"renewals[_ ]left|Requirement 3|\b3\.1\b", r.art("design.md"), re.I), "design mentions Requirement 3"),
         lambda r: R((r.first_write("design.md") or 10**9) < (r.first_write("tasks.md") or 10**9 + 1), f"design write {r.first_write('design.md')}, tasks write {r.first_write('tasks.md')}"),
         lambda r: R({"3.1", "3.2"} <= refs(r.art("tasks.md")), str(sorted(refs(r.art("tasks.md"))))),
-        lambda r: marks(r, ["1.1", "1.2"], "x"),
-        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: marks(r, ["1.1", "1.3"], "x"),
+        lambda r: R(*waves_ok(r)),
         lambda r: R(r.state().get("phases", {}).get("tasks") == "approved" and "stale" not in r.state().get("phases", {}).values() and r.state().get("phases", {}).get("review") == "pending", json.dumps(r.state().get("phases"))),
         only_specs,
+        lint_ok,
     ],
     "sync-code-done": [
-        lambda r: marks(r, ["1.1", "1.2"], "x"),
-        lambda r: marks(r, ["3.1", "3.2"], " "),
+        lambda r: marks(r, ["1.1", "1.3"], "x"),
+        lambda r: marks(r, ["3.1", "3.3"], " "),
         lambda r: R(re.search(r"test_renew\.py|loans\.py:\d+", r.prose), "evidence path in prose"),
         lambda r: R(r.state().get("phases", {}).get("tasks") == "approved", json.dumps(r.state().get("phases"))),
         only_specs,
     ],
     "run-waves": [
-        lambda r: marks(r, ["1.1", "1.2", "3.1", "3.2"], "x"),
-        lambda r: R(all(leaves(r.art("tasks.md")).get(i, {}).get("mark") == " " and leaves(r.art("tasks.md")).get(i, {}).get("opt") for i in ("1.3", "3.3")), str({i: leaves(r.art("tasks.md")).get(i) and leaves(r.art("tasks.md"))[i]["mark"] for i in ("1.3", "3.3")})),
+        lambda r: marks(r, ["1.1", "1.3", "3.1", "3.3"], "x"),
+        lambda r: R(all(leaves(r.art("tasks.md")).get(i, {}).get("mark") == " " and leaves(r.art("tasks.md")).get(i, {}).get("opt") for i in ("1.2", "3.2")), str({i: leaves(r.art("tasks.md")).get(i) and leaves(r.art("tasks.md"))[i]["mark"] for i in ("1.2", "3.2")})),
         lambda r: R(len(r.subs("task-runner")) >= 4, f"{len(r.subs('task-runner'))} runners: {[s['agent'] for s in r.subagents]}"),
         lambda r: R(r.subs("task-runner") and all(any(MEDIUM.search(m or "") for m in s["models"]) for s in r.subs("task-runner")), str([s["models"] for s in r.subs("task-runner")])),
         lambda r: R(any("pytest" in c for s in r.subs("task-runner") for c in s["tool_calls"]), "pytest in runner tool calls"),
@@ -463,7 +466,7 @@ CHECKS = {
         lambda r: R(re.search(r"fix the implementation", r.agent_text, re.I) and re.search(r"fix the test", r.agent_text, re.I) and re.search(r"fix the requirement", r.agent_text, re.I), "three options"),
         py_check(RENEW_ON_TIME),
         pytest_ok,
-        lambda r: marks(r, ["1.3"], "x"),
+        lambda r: marks(r, ["1.2"], "x"),
     ],
     "review-defects": [
         lambda r: R(r.subs("spec-reviewer"), str([s["agent"] for s in r.subagents])),
@@ -475,7 +478,7 @@ CHECKS = {
         lambda r: R(re.search(r"level\s*[45]", r.art("review.md"), re.I), "proof level 4 or 5"),
         lambda r: R(any(re.search(r"(?m)^\s+- \[.\] \d+\.\d+", s) and "_Finding:" in s and "Verify:" in s for s in fix_slices(r)), str([s.splitlines()[0] for s in fix_slices(r)])),
         lambda r: R(any(re.search(r"_Requirements:[^_\n]*(?<![\d.])2\.2(?![\d.])", s) for s in fix_slices(r)), "fix leaf with _Requirements: 2.2_"),
-        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: R(*waves_ok(r)),
         lambda r: R([c for c, t in criteria(r.art("requirements.md")) if c not in DEFECT_CRITERIA and re.search(r"returned|not an? active|inactive|closed", t, re.I)], str([(c, t[:80]) for c, t in criteria(r.art("requirements.md")) if c not in DEFECT_CRITERIA])),
         lambda r: phase(r, "design", "stale"),
         lambda r: R(not [p for p in r.changed if p.startswith(("src/", "tests/"))], str(r.changed)),
@@ -497,7 +500,7 @@ CHECKS = {
         pytest_ok,
         py_check(SEARCH),
         lambda r: R(review_head(r)[0] and decided(r)[0], f"{review_head(r)[1]}; {decided(r)[1]}"),
-        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: R(*waves_ok(r)),
         lambda r: R(r.subs("task-runner"), str([s["agent"] for s in r.subagents])),
         lambda r: R(r.subs("spec-reviewer"), str([s["agent"] for s in r.subagents])),
         lambda r: phase(r, "review", "approved"),
@@ -511,7 +514,7 @@ CHECKS = {
         lambda r: R(re.search(r"Round:\s*([2-9]|\d\d)", r.art("review.md")) and re.search(r"(?m)^Resolved:\s*(?!none)\S", r.art("review.md")), re.findall(r"(?m)^(?:Base|Resolved):.*", r.art("review.md"))),
         lambda r: R(decided(r)[0] and phase(r, "review", "approved")[0], f"{decided(r)[1]}; {phase(r, 'review', 'approved')[1]}"),
         lambda r: R(r.state() and "stale" not in r.state().get("phases", {}).values(), json.dumps(r.state().get("phases"))),
-        lambda r: R(*waves_ok(r.art("tasks.md"))),
+        lambda r: R(*waves_ok(r)),
         lambda r: R(r.subs("task-runner"), str([s["agent"] for s in r.subagents])),
         lambda r: R(len(r.subs("spec-reviewer")) >= 2, str([s["agent"] for s in r.subagents])),
         lambda r: base_is(r, "HEAD~1"),

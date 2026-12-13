@@ -15,7 +15,7 @@ Read the full requirements document first. Then read the brief. Compare the requ
 | INCONSISTENCY | Two requirements cannot both be true. |
 | AMBIGUITY | A term has no measurable target. Examples: "fast", "secure". |
 | CONFLICT | Two constraints work against each other. Example: strong consistency and high availability. |
-| ASSUMPTION | The requirements use a term that is not in the Glossary. |
+| ASSUMPTION | The requirements use a term that is not in the Glossary, or a behavior that no criterion defines. |
 | EDGE | The requirements do not say what happens for empty, boundary, concurrent, timeout or duplicate input. |
 | FAILURE | The requirements give the happy path, but not the error behavior or the recovery. |
 | SCOPE | Only when the caller gives a brief. A criterion is outside the brief Outcome or inside Not Doing. Or a brief Success line has no criterion. |
@@ -35,4 +35,4 @@ OPTIONS:
   B) <alternative>
 ```
 
-If the document has no defects, return `NO FINDINGS`. Report only real defects. Do not report style problems.
+Do not report an item under `## Accepted Ambiguity`. If the document has no defects, return `NO FINDINGS`. Report only real defects. Do not report style problems.

@@ -8,7 +8,7 @@ Order: brief, requirements, design, tasks. Run the gate (`<root>/shared/gate.md`
    - Done when: the `brief` phase is `approved`.
 2. **Write the requirements.** Write `requirements.md` from the brief per `<root>/shared/artifacts/requirements.md`. Set the phase to `draft`.
    - Done when: every item in the Done-when list of the artifact is true.
-3. **Run the gate.** Offer Analyze first when one of these is true:
+3. **Run the gate.** Recommend Analyze first when one of these is true:
    - The spec has more than 8 requirements.
    - The domain is money, health or compliance.
    - You saw ambiguity in the requirements.

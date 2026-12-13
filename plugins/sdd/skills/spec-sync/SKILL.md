@@ -24,7 +24,7 @@ The `review` phase is last in each flow. `/spec-review` owns `review.md`.
 
 1. **Read the spec.** Read `.spec.json` and each artifact in `order`. List the `stale` phases.
 2. **Fix the upstream phases first.** For each `stale` phase before `tasks`, in `order`, do these steps:
-   1. Propose changes to its artifact so that it agrees with the artifact above it.
+   1. Propose changes to its artifact so that it agrees with the artifact above it. Each item in the Done-when list of the artifact template must stay true. Example: a new criterion gets rows in the test tables of `design.md`.
    2. Run the gate per `<root>/shared/gate.md`.
    - Do this before you change the tasks.
    - Done when: no phase before `tasks` is `stale`.
@@ -38,7 +38,7 @@ The `review` phase is last in each flow. `/spec-review` owns `review.md`.
    - Cite a path for each verdict.
    - Done when: each leaf that is not done has a class and evidence.
 5. **Propose the changes.** Show a table of the changes:
-   - Add a leaf for each uncovered criterion.
+   - For each uncovered criterion, add a test leaf and a code leaf. The test leaf comes first, in an earlier wave. Copy its `Test:` lines from the test tables of `design.md`.
    - Edit a leaf that does not agree with the artifacts.
    - Remove each orphan leaf. A leaf in a `Review fixes` slice cites a finding in `review.md`, so it is not an orphan.
    - Mark each `done` leaf with `[x]`.
@@ -47,5 +47,6 @@ The `review` phase is last in each flow. `/spec-review` owns `review.md`.
    - Keep the leaves marked `[x]`, the text that the user edited, and the `*` marks.
    - Put a new leaf in the slice whose behavior it extends. If the leaf adds a new behavior, make a new slice.
    - Build the graph again for the changed leaves. The slice, sizing and wave rules are in `<root>/shared/artifacts/tasks.md`.
+   - Run `spec_lint` for the `tasks` phase per `<root>/shared/gate.md`. Fix each error finding.
    - Set the `tasks` phase to `approved`. If the `review` phase is `stale`, set it to `pending`.
    - Done when: one or more leaves cover each criterion, or the user declined the change. Each leaf is in exactly one wave.

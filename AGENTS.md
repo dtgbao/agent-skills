@@ -47,7 +47,7 @@ flowchart LR
         SRun["spec-run"]
         SReview["spec-review"]
         SSetup["spec-setup → scripts/setup.py"]
-        SShared["shared/ + agents/ (plugin root)"]
+        SShared["shared/ + agents/ + scripts/spec_lint.py (plugin root)"]
 
         SNew --> SShared
         SAnalyze --> SShared

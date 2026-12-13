@@ -12,7 +12,7 @@ These evals run the sdd skills in Claude Code and Devin on a small Python projec
 | `fixtures/overlays/` | Spec folders and code that an eval copies over the base project. `renewals-*` overlays stack on `renewals-approved`. `renewals-review-defects` holds three planted code defects. `renewals-review-clean` holds code with no planted defect. |
 | `run.py` | Runs the evals, one CLI call for each user reply. |
 | `logs.py` | Reads the session logs of the harness. Writes `transcript.md` and `subagents.json`. |
-| `grade.py` | Checks each run against its expectations. Writes `grading.json`. |
+| `grade.py` | Checks each run against its expectations. Writes `grading.json`. It imports `../scripts/spec_lint.py` for the wave check and the spec_lint expectation. |
 | `benchmark.py` | Combines the gradings into `benchmark.json` and `benchmark.md`. |
 
 ## Evals

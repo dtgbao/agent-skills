@@ -16,8 +16,8 @@ A bugfix spec uses these forms:
 | Section | Form |
 |---|---|
 | Current | WHEN <condition> THEN the system <incorrect behavior> |
-| Expected | WHEN <condition> THE SYSTEM SHALL <correct behavior> |
-| Unchanged | WHEN <condition> THE SYSTEM SHALL CONTINUE TO <existing behavior> |
+| Expected | WHEN <condition> THEN the system SHALL <correct behavior> |
+| Unchanged | WHEN <condition> THEN the system SHALL CONTINUE TO <existing behavior> |
 
 Rules:
 

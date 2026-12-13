@@ -2,6 +2,7 @@
 
 Done when:
 
+- `spec_lint` passes for the `design` phase. See `<root>/shared/gate.md`.
 - Each criterion maps to one or more components or properties. Each component cites its criteria in a `_Requirements: x.y_` line.
 - Each external dependency has an entry in Error Handling.
 - Each component has an interface sketch: a signature or a type. If the design changes an existing interface or model, show the change as a `diff`.
@@ -9,8 +10,27 @@ Done when:
 - If the spec is for a new project, the design has a Project Hierarchy. If the spec is for a new feature or module, the design has a Module Hierarchy.
 - If a Module Hierarchy exists, each component in Components and Interfaces is in it.
 - Testing Strategy lists each property from `<root>/shared/correctness.md`.
+- Each property has a `**Generators:**` line with the strategy and the range of each input.
+- Each criterion has one or more rows in the test tables of Testing Strategy, or a property. Each row has a concrete input and a concrete expected result. The rows include each boundary value of the criterion. In a bugfix spec, this rule applies to the Expected and Unchanged items.
+- Testing Strategy holds only the sub-sections that have tests. Omit a sub-section that has no test.
+- If the Flow runs 2 or more components together, Testing Strategy has Integration tests. If you omit them, give the reason at the gate.
+- If the design changes an existing public interface, stored data, configuration or a file format, the design has a Migration and Compatibility section. Each row says if the change is breaking. A breaking row has a migration step. Each row names the existing tests or the Testing Strategy rows that keep the old behavior. Omit the section when the design adds only new code.
 - Each non-functional constraint has an owner component. Examples: latency, security, compliance.
 - If a brief exists, the approach follows the Direction of the brief. The Constraint of the brief has an owner component.
+
+## Testing Strategy sub-sections
+
+Use these sub-sections in this order. Omit each sub-section that has no test.
+
+| Sub-section | What a row tests | Column 2 |
+|---|---|---|
+| Unit tests | One component in isolation, on a normal input | The input or the start state |
+| Edge cases | One component on an invalid, empty, boundary, duplicate or concurrent input | The input or the start state |
+| Example-based tests | A user scenario of 2 or more steps, end to end | The steps |
+| Integration tests | 2 or more components that run together | The components and the steps |
+| Property tests | One property from Correctness Properties | Not a case table. Use the columns Property, Test file and Iterations. |
+
+The four case tables use the columns `Test | <column 2> | Expected result | Criteria`. Each test leaf in `tasks.md` copies its rows as `Test:` lines.
 
 ## Visuals
 
@@ -103,6 +123,10 @@ Skeleton (feature):
 
 _Requirements: x.y_
 
+## <Cross-component flow> (optional)
+
+<only for a flow that spans 2 or more components: authentication, storage, caching, routing or a data flow pattern. Use one section for each flow. Show it with the smallest view from the Visuals table. Cite its criteria in a `_Requirements: x.y_` line.>
+
 ## Data Models
 
 <schemas, environment variables and types. For a new shape, show the full block. For an existing shape, show a `diff`.>
@@ -113,23 +137,66 @@ _Requirements: x.y_
 
 *For any* <inputs with precondition>, <system> SHALL <invariant>.
 
+**Generators:** <strategy and range for each input>
+
 **Validates: Requirements x.y**
 
 ## Error Handling
 
 <for each failure: the cause, the behavior and the result that the user sees>
 
+## Migration and Compatibility
+
+<only when the design changes an existing public interface, stored data, configuration or a file format>
+
+| Change | Breaking | Migration step | Tests that keep the old behavior |
+|---|---|---|---|
+| <`signature`, schema or format before → after> | no | none | `<existing test>`, <Testing Strategy row> |
+| <change> | yes | <the step that moves callers or data> | `<existing test>`, <Testing Strategy row> |
+
 ## Testing Strategy
 
-<unit, property and integration tests, the test library, and the iteration count>
+<the test library and the runner. Omit each sub-section below that has no test.>
+
+### Unit tests
+
+| Test | Input or start state | Expected result | Criteria |
+|---|---|---|---|
+| <test name> | <concrete input> | <concrete result> | 1.1 |
+
+### Edge cases
+
+| Test | Input or start state | Expected result | Criteria |
+|---|---|---|---|
+| <test name> | <invalid, empty, boundary, duplicate or concurrent input> | <concrete result> | 1.2 |
+
+### Example-based tests
+
+| Test | Steps | Expected result | Criteria |
+|---|---|---|---|
+| <scenario name> | <step 1>, <step 2>, <step 3> | <concrete result> | 1.1, 2.1 |
+
+### Integration tests
+
+| Test | Components and steps | Expected result | Criteria |
+|---|---|---|---|
+| <test name> | <component A> → <component B>: <steps> | <concrete result> | 1.1 |
+
+### Property tests
+
+| Property | Test file | Iterations |
+|---|---|---|
+| Property 1: <title> | `<test file>` | 100 |
 ```
 
-Skeleton (bugfix). These sections replace the middle sections of the feature skeleton:
+Skeleton (bugfix). Root Cause and Fix replace Architecture, Components and Interfaces, and Data Models. Validation Properties replaces Correctness Properties. Regression Strategy comes before Testing Strategy. Keep Overview, Error Handling and Testing Strategy. Keep Migration and Compatibility when the fix changes an existing public interface, stored data, configuration or a file format.
 
 ```markdown
 ## Root Cause
 
-<the cause and the evidence as `file:line`>
+<the hypothesized cause and the evidence as `file:line`>
+
+**Confirmed by:** `<exploration test name>` fails on the code before the fix with <the expected failure>.
 
 ## Fix
 
@@ -137,8 +204,25 @@ Skeleton (bugfix). These sections replace the middle sections of the feature ske
 
 ## Validation Properties
 
-- Fix check: *for any* input where bug condition holds, <system> SHALL <expected>.
-- Preservation: *for any* input where bug condition fails, <system> SHALL <unchanged>.
+### Property 1: Fix check
+
+*For any* input where the bug condition holds, <system> SHALL <expected>.
+
+**Generators:** <strategy and range that produce the bug condition>
+
+**Validates: Requirements 2.x**
+
+### Property 2: Preservation
+
+*For any* input where the bug condition does not hold, <system> SHALL <unchanged>.
+
+**Generators:** <strategy and range that avoid the bug condition>
+
+**Validates: Requirements 3.x**
+
+### Property 3: <invariant> (optional)
+
+<add Property 3 and later for each invariant that the fix must keep. Example: a fee is never negative. Use the same format.>
 
 ## Regression Strategy
 

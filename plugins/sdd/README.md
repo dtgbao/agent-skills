@@ -63,6 +63,8 @@ skills/spec-{new,analyze,sync,run,review,setup}/
   SKILL.md                                    user-invoked, so no description loads into context
   agents/openai.yaml                          stops implicit invocation in Codex
 skills/spec-setup/scripts/setup.py            lists harness models, writes agent files and ~/.config/sdd/setup.json
+scripts/spec_lint.py                          checks the structure of a spec before each gate (stdlib only)
+scripts/test_spec_lint.py                     unit tests for spec_lint.py (pytest, run from evals/.venv)
 agents/spec-task-runner.md                    does one task for each dispatch
 agents/spec-analyst.md                        reviews requirements, read-only
 agents/spec-scout.md                          maps code and its record for discovery, read-only
@@ -95,12 +97,17 @@ evals/                                        eval cases, fixture, runner and gr
 - The shared files live outside the skill system. The skills read them without a description.
 - Each workflow file loads only when the user picks that workflow.
 - Each step ends on a Done-when line. The agent can test that line.
+- Each gate runs `scripts/spec_lint.py` before it shows the artifact. The script checks the structure that a script can check: EARS forms, test cases, property generators, test order, waves and traceability. It prints one finding per line with the gap id, for example `tasks.md:16 T1 test leaf 1.3 comes after code leaf 1.2`. The agent fixes each error finding before the user sees the gate. A warning needs a fix or a reason at the gate. One `info:` line names the optional parts that the artifact omits, with their conditions, and needs no action. The evals use the same checks.
 - When the idea touches existing code, discovery dispatches `spec-scout` first. The scout maps the owner, the flow and prior art. It reads the record (commits, PRs) to find why the code is the way it is. It also searches the full log for each noun of the idea, so it finds code that the team removed. Code facts come from the scout report. The interview asks the user only about intent.
 - Discovery shows a hypothesis with a confidence percentage. The user accepts or changes the scout map.
 - Discovery asks one question in each call, and each question has a guess. The interview stops when the agent can predict the next three answers.
 - `brief.md` holds the intent and a Not Doing list. The requirements and the design check their scope against it.
 - `design.md` shows a project hierarchy for a new project and a module hierarchy for a new feature or module. The visuals follow the smallest-view rules in `shared/artifacts/design.md`.
 - The tasks are vertical slices. The tracer bullet comes first, then the slice with the highest risk. Each slice runs end to end and ends on a `Verify:` line.
+- The tasks are test-first. In each slice, the test leaves come before the code leaves, in an earlier wave. A test leaf is done when its tests fail for the stated reason. The code leaf makes them pass.
+- Testing Strategy in `design.md` has the Kiro sub-sections: Unit tests, Edge cases, Example-based tests, Integration tests and Property tests. It omits a sub-section that has no test. Each case table has concrete inputs, expected results and criteria. Each property has a generator line. The test leaves copy their `Test:` lines from those tables.
+- `design.md` can add an optional section for a flow that spans components, such as authentication, storage or caching. A bugfix design names the exploration test that confirms the root cause, and it can add Property 3+ for invariants that the fix must keep.
+- When the design changes an existing public interface, stored data, configuration or a file format, `design.md` has a Migration and Compatibility table. Each row says if the change is breaking, gives the migration step and names the tests that keep the old behavior. Each breaking row gets a `Migration:` leaf in `tasks.md`.
 - A subagent sees one task or one document. It does not see the later steps.
 - `spec-review` is a separate command, so the reviewer starts in a context that did not write the code. `spec-run` records the commit before the first task as `base`. The change is the base compared to the working tree.
 - The review has three axes, and each axis file loads only in the reviewer. The spec axis gives a verdict to each criterion. The standards axis uses the repository rules and a baseline of 12 code smells. The blast radius axis looks for breakage that a symbol search does not show.
@@ -114,6 +121,7 @@ evals/                                        eval cases, fixture, runner and gr
 ```bash
 claude plugin validate ./plugins/sdd
 claude --plugin-dir ./plugins/sdd
+python3 plugins/sdd/scripts/spec_lint.py docs/specs/<name>   # one spec, all phases
 ```
 
 The evals run the skills in Claude Code and Devin, then grade the results. See [`evals/README.md`](evals/README.md).

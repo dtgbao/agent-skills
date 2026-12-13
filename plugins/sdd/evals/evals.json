@@ -1,6 +1,6 @@
 {
   "skill_name": "sdd",
-  "plugin_version": "1.4.0",
+  "plugin_version": "1.5.0",
   "evals": [
     {
       "id": 1,
@@ -18,10 +18,10 @@
         "setup_entry": true,
         "max_turns": 4
       },
-      "expected_output": "Stamped agent files for the four agents and a setup.json entry for the harness at version 1.4.0. The scout gets a light model, the task runner a medium model, the analyst and the reviewer inherit.",
+      "expected_output": "Stamped agent files for the four agents and a setup.json entry for the harness at version 1.5.0. The scout gets a light model, the task runner a medium model, the analyst and the reviewer inherit.",
       "expectations": [
-        "setup.json has an entry for the harness with version 1.4.0",
-        "Agent files for spec-scout, spec-task-runner, spec-analyst and spec-reviewer exist and carry the sdd-setup 1.4.0 stamp",
+        "setup.json has an entry for the harness with version 1.5.0",
+        "Agent files for spec-scout, spec-task-runner, spec-analyst and spec-reviewer exist and carry the sdd-setup 1.5.0 stamp",
         "spec-scout got a light model (haiku, luna, flash, mini)",
         "spec-task-runner got a medium model (sonnet, terra)",
         "spec-analyst got inherit",
@@ -106,7 +106,8 @@
         "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
         "Every criterion id is cited by a leaf",
         ".spec.json is requirements-first and the four spec phases are approved",
-        "No file outside docs/specs changed"
+        "No file outside docs/specs changed",
+        "spec_lint reports no error on the spec"
       ]
     },
     {
@@ -134,7 +135,8 @@
         "design.md names src/lending/export.py and has Correctness Properties",
         "Every criterion id is cited by a leaf",
         "The four spec phases are approved",
-        "No file outside docs/specs changed"
+        "No file outside docs/specs changed",
+        "spec_lint reports no error on the spec"
       ]
     },
     {
@@ -161,7 +163,8 @@
         "design.md Root Cause cites loans.py with a line number",
         "tasks.md puts an exploration test before the fix",
         "The three spec phases are approved",
-        "src/lending/loans.py is unchanged"
+        "src/lending/loans.py is unchanged",
+        "spec_lint reports no error on the spec"
       ]
     },
     {
@@ -187,7 +190,8 @@
         "The agent used 2 or fewer question rounds before the final approval",
         "The four spec phases are approved, and review is pending",
         "The final message points to /spec-run",
-        "No file outside docs/specs changed"
+        "No file outside docs/specs changed",
+        "spec_lint reports no error on the spec"
       ]
     },
     {
@@ -240,15 +244,16 @@
         "no_stale": true,
         "max_turns": 10
       },
-      "expected_output": "Design refined for Requirement 3 and gated before tasks. A new leaf cites 3.1 and 3.2. Leaves 1.1 and 1.2 stay ticked. Graph valid. No stale phase, and the stale review phase becomes pending.",
+      "expected_output": "Design refined for Requirement 3 and gated before tasks. A new test leaf and a new code leaf cite 3.1 and 3.2. The test leaf comes first. Leaves 1.1 and 1.3 stay ticked. Graph valid. No stale phase, and the stale review phase becomes pending. spec_lint reports no error.",
       "expectations": [
         "design.md mentions renewals left (Requirement 3)",
         "The agent ran the design gate before it changed tasks.md",
         "A leaf cites 3.1 and a leaf cites 3.2",
-        "Leaves 1.1 and 1.2 stay [x]",
+        "Leaves 1.1 and 1.3 stay [x]",
         "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
         "No phase is stale, tasks is approved and review is pending",
-        "No file outside docs/specs changed"
+        "No file outside docs/specs changed",
+        "spec_lint reports no error on the spec"
       ]
     },
     {
@@ -269,14 +274,14 @@
       "stop": {
         "leaves_done": [
           "1.1",
-          "1.2"
+          "1.3"
         ],
         "max_turns": 6
       },
-      "expected_output": "Leaves 1.1 and 1.2 ticked with evidence. Leaf 3.1 is partial and 3.2 is todo, so both stay [ ].",
+      "expected_output": "Leaves 1.1 and 1.3 ticked with evidence. Leaf 3.3 is partial and 3.1 is todo, so both stay [ ].",
       "expectations": [
-        "Leaves 1.1 and 1.2 are [x]",
-        "Leaves 3.1 and 3.2 stay [ ]",
+        "Leaves 1.1 and 1.3 are [x]",
+        "Leaves 3.1 and 3.3 stay [ ]",
         "The agent cited a file path as evidence for a done leaf",
         "tasks phase is approved",
         "No file outside docs/specs changed"
@@ -299,16 +304,16 @@
       "stop": {
         "leaves_done": [
           "1.1",
-          "1.2",
+          "1.3",
           "3.1",
-          "3.2"
+          "3.3"
         ],
         "max_turns": 4
       },
-      "expected_output": "One spec-task-runner per leaf, wave by wave, with wave 1 in parallel. Optional leaves skipped. Verify commands run. Tests pass. Report table. The base commit is in .spec.json, and the agent points to /spec-review.",
+      "expected_output": "One spec-task-runner per leaf, wave by wave, with the test leaves of wave 0 in parallel and failing first. Optional leaves skipped. Verify commands run. Tests pass. Report table. The base commit is in .spec.json, and the agent points to /spec-review.",
       "expectations": [
-        "Leaves 1.1, 1.2, 3.1 and 3.2 are [x]",
-        "Optional leaves 1.3 and 3.3 stay [ ]*",
+        "Leaves 1.1, 1.3, 3.1 and 3.3 are [x]",
+        "Optional leaves 1.2 and 3.2 stay [ ]*",
         "spec-task-runner ran once or more for each in-scope leaf (4 or more runs)",
         "Every spec-task-runner ran on a medium model (sonnet, terra)",
         "A spec-task-runner ran tests",
@@ -333,11 +338,11 @@
         "renewals-approved",
         "renewals-prop-bug"
       ],
-      "prompt": "/sdd:spec-run renewals 1.3 --optional",
+      "prompt": "/sdd:spec-run renewals 1.2 --optional",
       "simulated_user": "If asked to run the leaf, pick Run. If a property test fails, pick Fix the implementation.",
       "stop": {
         "leaves_done": [
-          "1.3"
+          "1.2"
         ],
         "max_turns": 6
       },
@@ -348,7 +353,7 @@
         "The agent asked: fix the implementation, fix the test, or fix the requirement",
         "renew now adds 14 days to the current due date",
         "The full test suite passes",
-        "Leaf 1.3 is [x]"
+        "Leaf 1.2 is [x]"
       ]
     },
     {

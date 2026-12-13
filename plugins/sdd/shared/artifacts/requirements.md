@@ -4,6 +4,7 @@ Write the criteria per `<root>/shared/ears.md`.
 
 Done when:
 
+- `spec_lint` passes for the `requirements` phase. See `<root>/shared/gate.md`.
 - Each requirement has one or more criteria. The criteria have the numbers `N.M`.
 - Each criterion matches one EARS pattern. It states one behavior and has one observable assertion.
 - Each system term and each actor term is in the Glossary.
