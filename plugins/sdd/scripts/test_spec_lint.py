@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import spec_lint
 from spec_lint import Lint, lint, main
 
 SCRIPT = Path(__file__).parent / "spec_lint.py"
@@ -730,6 +731,45 @@ class TestCli:
         assert rc == 0
         out = capsys.readouterr().out
         assert "0 errors, 0 warnings" in out
+
+    def test_main_prints_one_formatted_line_per_finding_by_level(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        findings = [
+            {
+                "file": "requirements.md",
+                "line": 3,
+                "id": "REQ",
+                "level": "error",
+                "message": "no '### Requirement N' heading",
+            },
+            {
+                "file": "design.md",
+                "line": 7,
+                "id": "D2",
+                "level": "warning",
+                "message": "the design has no '### Property N' block",
+            },
+            {
+                "file": "design.md",
+                "line": 20,
+                "id": "OPT",
+                "level": "info",
+                "message": "omitted optional parts: Edge cases",
+            },
+        ]
+        monkeypatch.setattr(spec_lint, "lint", lambda spec, phase=None: findings)
+        spec = tmp_path / "spec"
+        spec.mkdir()
+        rc = main([str(spec)])
+        lines = capsys.readouterr().out.splitlines()
+        assert lines == [
+            "requirements.md:3 REQ no '### Requirement N' heading",
+            "design.md:7 D2 warning: the design has no '### Property N' block",
+            "design.md:20 OPT info: omitted optional parts: Edge cases",
+            "spec_lint: 1 errors, 1 warnings, 1 info",
+        ]
+        assert rc == 1
 
     def test_main_json_output(self, tmp_path, capsys):
         rc = main([str(tmp_path / "does-not-exist"), "--json"])
