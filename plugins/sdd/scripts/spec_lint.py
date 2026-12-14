@@ -15,7 +15,7 @@ The ids are the gap ids of the sdd templates:
   D0 (design sections)          D1 (test tables)            D2 (properties)
   D3 (integration tests)        B4 (bugfix design)          TRACE (unknown or missing criterion ids)
   T1 (test before code)         T2 (property before code)   T3 (Test: lines)
-  T4 (property leaf fields)     T5 (graph and waves)        T6 (leaf outcome)
+  T4 (property leaf fields)     T5 (graph and slice waves)        T6 (leaf outcome)
   B1 (bugfix task order)        LEAF (files, size, Verify)  COVER (criteria and properties in tasks)
   D4 (migration and compatibility)  OPT (optional parts that the artifact omits, info only)
 """
@@ -653,8 +653,21 @@ class Lint:
             return None, line
         try:
             waves = json.loads(m.group(1))["waves"]
-            return [(str(w["id"]), [str(t) for t in w["tasks"]]) for w in waves], line
-        except (json.JSONDecodeError, KeyError, TypeError) as e:
+            out = []
+            for w in waves:
+                if "slices" not in w:
+                    self.add(
+                        f,
+                        line,
+                        "T5",
+                        f"wave {w.get('id')} lists leaves. List slice ids in 'slices'. Run /spec-sync to rebuild the graph"
+                        if "tasks" in w
+                        else f"wave {w.get('id')} has no 'slices' list",
+                    )
+                    return None, line
+                out.append((str(w["id"]), [str(s) for s in w["slices"]]))
+            return out, line
+        except (json.JSONDecodeError, KeyError, TypeError, AttributeError) as e:
             self.add(f, line, "T5", f"the graph JSON does not parse: {e}")
             return None, line
 
@@ -681,8 +694,13 @@ class Lint:
             )
         for s in slices:
             if re.search(r"checkpoint", s["title"], re.IGNORECASE):
-                if s["leaves"]:
-                    self.add(f, s["line"], "LEAF", f"checkpoint {s['id']} has leaves")
+                self.add(
+                    f,
+                    s["line"],
+                    "LEAF",
+                    f"remove checkpoint {s['id']}. /spec-run runs one final check",
+                    "warning",
+                )
                 continue
             if not s["leaves"]:
                 self.add(f, s["line"], "LEAF", f"slice {s['id']} has no leaf")
@@ -797,59 +815,68 @@ class Lint:
                     )
         waves, gline = self.graph(lines, f)
         if waves is not None:
+            ids = {s["id"]: s for s in work}
+            files = {
+                sid: set().union(*(l["files"] for l in s["leaves"]))
+                for sid, s in ids.items()
+            }
             where = {}
-            for wid, ts in waves:
-                for t in ts:
-                    if t in where:
+            for n, (wid, ss) in enumerate(waves):
+                for sid in ss:
+                    if sid not in ids:
+                        self.add(f, gline, "T5", f"wave {wid} holds {sid}, which is not a slice")
+                    elif sid in where:
                         self.add(
                             f,
                             gline,
                             "T5",
-                            f"leaf {t} is in wave {where[t]} and wave {wid}",
+                            f"slice {sid} is in wave {waves[where[sid]][0]} and wave {wid}",
                         )
-                    where.setdefault(t, wid)
-                    if t not in leaves:
-                        self.add(
-                            f, gline, "T5", f"wave {wid} holds {t}, which is not a leaf"
-                        )
-                for i, a in enumerate(ts):
-                    for b in ts[i + 1 :]:
-                        if (
-                            a in leaves
-                            and b in leaves
-                            and leaves[a]["files"] & leaves[b]["files"]
-                        ):
+                    else:
+                        where[sid] = n
+                known = [s for s in dict.fromkeys(ss) if s in ids]
+                for i, a in enumerate(known):
+                    for b in known[i + 1 :]:
+                        if files[a] & files[b]:
                             self.add(
                                 f,
                                 gline,
                                 "T5",
-                                f"wave {wid}: leaves {a} and {b} both touch {', '.join(sorted(leaves[a]['files'] & leaves[b]['files']))}",
+                                f"wave {wid}: slices {a} and {b} both touch {', '.join(sorted(files[a] & files[b]))}",
                             )
-            for lid, lf in leaves.items():
-                if lid not in where:
-                    self.add(f, lf["line"], "T5", f"leaf {lid} is in no wave")
-            order = {wid: n for n, (wid, _) in enumerate(waves)}
-            for s in work:
-                if s["id"] in fix_slices:
-                    continue
-                for t in (
-                    l for l in s["leaves"] if l["kind"] == "test" and l["id"] in where
+            for sid, s in ids.items():
+                if sid not in where:
+                    self.add(f, s["line"], "T5", f"slice {sid} is in no wave")
+            placed = [s["id"] for s in work if s["id"] in where]
+            for a, b in zip(placed, placed[1:]):
+                if where[b] < where[a]:
+                    self.add(
+                        f,
+                        ids[b]["line"],
+                        "T5",
+                        f"slice {b} is in an earlier wave than slice {a}, which comes before it",
+                    )
+            first = work[0]["id"]
+            if first in where and (
+                where[first] != 0 or len(set(waves[where[first]][1])) > 1
+            ):
+                self.add(
+                    f,
+                    gline,
+                    "T5",
+                    f"the tracer bullet (slice {first}) is not alone in the first wave",
+                )
+            for sid in sorted(fix_slices & where.keys()):
+                n = where[sid]
+                if len(set(waves[n][1])) > 1 or any(
+                    where[o] > n for o in where if o not in fix_slices
                 ):
-                    late = [
-                        c["id"]
-                        for c in s["leaves"]
-                        if c["kind"] == "code"
-                        and c["reqs"] & t["reqs"]
-                        and c["id"] in where
-                        and order[where[t["id"]]] >= order[where[c["id"]]]
-                    ]
-                    if late:
-                        self.add(
-                            f,
-                            t["line"],
-                            "T2" if t["prop"] else "T1",
-                            f"test leaf {t['id']} (wave {where[t['id']]}) is not in an earlier wave than code leaf {', '.join(late)}",
-                        )
+                    self.add(
+                        f,
+                        gline,
+                        "T5",
+                        f"the Review fixes slice {sid} is not alone in the last wave",
+                    )
         if crit is not None:
             cited = {c for lf in leaves.values() for c in lf["reqs"]}
             for cid in sorted(

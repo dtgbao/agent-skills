@@ -16,8 +16,8 @@ Each term has one meaning in every sdd file.
 | slice | A top-level group in `tasks.md`. It builds one behavior end to end. |
 | leaf | A child item of a slice in `tasks.md`. One leaf is one unit of work. |
 | task | A leaf. The task id is the leaf id `N.M`. |
-| wave | A set of leaves that can run at the same time. The waves are in the `## Task Dependency Graph` JSON. |
-| checkpoint | A top-level item in `tasks.md` that runs the tests and asks the user about open questions. |
+| wave | A set of slices that can run at the same time. The waves are in the `## Task Dependency Graph` JSON. |
+| final check | The full test suite, the typecheck and each `Verify:` line, after the last runner of a `/spec-run`. |
 | scout report | The report that the `spec-scout` agent returns. Its FACTS block holds the code facts for discovery. Its IDEAS block holds readings, variations and forks. |
 | fork | One intent decision in discovery where the readings split. The rules are in `<root>/shared/discovery.md`. |
 | change | The code difference that `/spec-review` reviews: the base compared to the working tree, without the spec files. |

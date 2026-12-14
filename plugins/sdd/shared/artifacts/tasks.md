@@ -9,7 +9,9 @@ A **slice** is a top-level group. It builds one behavior that a user or a caller
 - Each slice leaves the system in a working state. Its tests pass, and the tests of earlier slices still pass.
 - Put each layer change in the first slice that needs it.
 - Put each test in the slice that it covers. Each slice must have its tests. Only property leaves get the `*` mark.
-- In each slice, the setup leaf comes first, then the test leaves, then the code leaves. A test leaf fails before its code exists. The code leaf makes the test pass.
+- In each slice, the setup leaf comes first, then the test leaves, then the code leaves.
+- One `spec-task-runner` does a slice as red → green cycles. It writes the test for one `Test:` line and sees it fail. Then it writes the minimal code that makes it pass. Then it goes to the next line. So put the simplest happy-path case first in each test leaf.
+- Put an integration test leaf in the slice that completes its flow. Do not add a separate test slice at the end.
 - Each slice ends with the line `- Verify: <command> → <observable result>`. The result shows the behavior of the slice: a value, an output or a state. "Tests pass" is not enough.
 - A bugfix spec has one slice. Its leaves follow the bugfix order.
 
@@ -32,15 +34,20 @@ A **slice** is a top-level group. It builds one behavior that a user or a caller
 - A test leaf title starts with its test type and the word "test": `Unit tests: …`, `Edge case tests: …`, `Example-based tests: …`, `Integration tests: …`, `Property test: …`, `Exploration test: …` or `Preservation tests: …`. A setup leaf title starts with `Setup:`. It installs a tool or adds configuration. A migration leaf title starts with `Migration:`. It does the migration step of one breaking row in Migration and Compatibility of `design.md`. A leaf with a different title is a code leaf.
 - Each test leaf, except a property leaf, has one `Test: <input, start state or steps> → <expected result>` line for each case. Copy the cases from the matching test table in Testing Strategy of `design.md`.
 - A property leaf has `**Property N: <title>**`, `Generators: <strategy and range for each input>`, `Assert: <check>` and `**Validates: Requirements x.y**`. See `<root>/shared/correctness.md`.
-- A checkpoint is the top-level item "Checkpoint — run tests, ask user on questions". Put one checkpoint after the tracer bullet, one after every 2–3 slices, and one at the end. Checkpoints are never in the graph.
+- Number the slices 1, 2, 3 with no gap. `tasks.md` has no checkpoint item. `/spec-run` runs one final check after the last slice.
 - The last section is `## Task Dependency Graph`. It holds JSON with a `waves` list.
 
 ## Wave rules
 
-- Wave ids start at `0`. Waves hold only leaves.
-- Each leaf is in exactly one wave. That wave comes after every wave that holds a dependency of the leaf.
-- Leaves in the same wave touch different files. Leaves of different slices share a wave when they touch different files.
-- The setup leaf comes first. A test leaf does not cover a setup leaf. A test leaf comes before the code leaf that it covers. The test leaf is in an earlier wave than that code leaf.
+A wave holds slices, not leaves. One runner does a whole slice, so the order of the leaves inside a slice is not in the graph.
+
+- Wave ids start at `0`. Each wave has a `slices` list of slice ids.
+- Each slice is in exactly one wave.
+- The tracer bullet is alone in wave 0. Later slices use its contracts.
+- A slice is never in an earlier wave than a slice above it in `tasks.md`.
+- Slices in the same wave touch different files. The files of a slice are the files of all its leaves. Name each shared file in the leaf that edits it, for example `__init__.py`, `conftest.py`, the manifest or `README.md`.
+- If a slice uses the code of another slice, put it in a later wave.
+- The setup leaf comes first in its slice. A test leaf does not cover a setup leaf. A test leaf comes before the code leaf that it covers.
 - A test leaf covers each code leaf of its slice that cites one of its criteria.
 
 Done when:
@@ -53,7 +60,7 @@ Done when:
 - In each slice, each test leaf comes before the code leaf that it covers.
 - Each test leaf, except a property leaf, has the `Test:` lines of its rows in the test tables of `design.md`.
 - Each property leaf has a `Generators:` line and an `Assert:` line.
-- Each leaf is in exactly one wave. Leaves in the same wave touch different files.
+- Each slice is in exactly one wave. Slices in the same wave touch different files. The tracer bullet is alone in wave 0.
 - Each breaking row in Migration and Compatibility of `design.md` has a `Migration:` leaf.
 - The graph JSON parses.
 
@@ -66,7 +73,7 @@ Done when:
 - The leaf names the files that it touches and one regression test: the test file and the test name. The regression test fails before the fix.
 - The leaf ends with `_Finding: <finding id>_`. If a criterion states the rule, add `_Requirements: x.y_`.
 - The slice ends with a `Verify:` line that shows the fixed behavior.
-- Add each fix leaf to the graph. Fix leaves that touch the same file go in different waves.
+- Put the Review fixes slice alone in a new last wave of the graph.
 
 ## Bugfix order
 
@@ -90,13 +97,13 @@ Skeleton:
 
 - [ ] 1. <behavior> (tracer bullet)
   - [ ] 1.1 Unit tests: <behavior>
-    - Outcome: <test names>. They fail before 1.3.
+    - Outcome: <test names>
     - `<test file>`
     - Test: <input or start state> → <expected result>
     - Test: <boundary input> → <expected result>
     - _Requirements: 1.1_
   - [ ]* 1.2 Property test: <title>
-    - Outcome: <test name>. It fails before 1.3.
+    - Outcome: <test name>
     - **Property 1: <title>**
     - Generators: <strategy and range for each input>
     - Assert: <check>
@@ -108,25 +115,21 @@ Skeleton:
     - _Requirements: 1.1_
   - Verify: `<command>` → <observable result>
 
-- [ ] 2. Checkpoint — run tests, ask user on questions
-
-- [ ] 3. <behavior>
-  - [ ] 3.1 Edge case tests: <behavior>
-    - Outcome: <test names>. They fail before 3.2.
+- [ ] 2. <behavior>
+  - [ ] 2.1 Edge case tests: <behavior>
+    - Outcome: <test names>
     - `<test file>`
     - Test: <input or start state> → <expected result>
     - _Requirements: 2.1_
-  - [ ] 3.2 <code leaf>
+  - [ ] 2.2 <code leaf>
     - Outcome: <symbol or behavior>
     - `<source file>`
     - _Requirements: 2.1_
   - Verify: `<command>` → <observable result>
 
-- [ ] 4. Checkpoint — run tests, ask user on questions
-
 ## Notes
 
-- `*` marks an optional leaf. Skip it for a faster MVP.
+- `*` marks an optional leaf. `/spec-run` asks if it runs.
 - <a constraint to remember>
 
 ## Task Dependency Graph
@@ -134,9 +137,8 @@ Skeleton:
 ```json
 {
   "waves": [
-    { "id": 0, "tasks": ["1.1", "1.2", "3.1"] },
-    { "id": 1, "tasks": ["1.3"] },
-    { "id": 2, "tasks": ["3.2"] }
+    { "id": 0, "slices": ["1"] },
+    { "id": 1, "slices": ["2"] }
   ]
 }
 ```

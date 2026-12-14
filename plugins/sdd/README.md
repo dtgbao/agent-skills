@@ -27,7 +27,7 @@ In all harnesses except Claude Code, run `/spec-setup` one time after you instal
 | `spec-new` | `[idea]` | Picks a workflow (Requirements-First, Design-First, Bugfix or Quick Plan). Interviews the user to a brief. Writes each artifact and stops at a gate after each one. |
 | `spec-analyze` | `<name>` | Reviews all requirements together. Finds conflicts, ambiguity, missing edge and failure cases, and scope that does not match the brief. |
 | `spec-sync` | `<name>` | Makes `tasks.md` agree with edited upstream artifacts and with code that already exists. |
-| `spec-run` | `<name> [task-id] [--mode single\|waves] [--optional]` | Runs tasks one at a time, or in parallel waves with subagents. Runs the `Verify:` command of each slice. |
+| `spec-run` | `<name> [task-id] [--mode single\|waves\|all] [--optional\|--no-optional]` | Runs the slices one at a time, in parallel waves, or all in one runner. Each runner does red → green cycles. Runs the `Verify:` line of each slice, then one final check. |
 | `spec-review` | `<name> [--base <ref>]` | Reviews the code change of the spec on three axes: spec, standards and blast radius. Writes `review.md`. Each finding becomes a fix leaf, a new criterion or a waiver. |
 | `spec-setup` | `[harness]` | Lets the user pick a model for each subagent from the model list of the harness. Writes user-level agent files in the format of the harness. |
 
@@ -48,7 +48,7 @@ Only the user can start these six skills. The command form depends on the harnes
 | gate | A hard stop after one artifact. The user approves it or asks for changes. |
 | slice | A top-level group in `tasks.md`. It builds one observable behavior end to end. |
 | leaf (task) | One unit of work inside a slice, with the id `N.M`. |
-| wave | A set of leaves that touch different files and can run at the same time. |
+| wave | A set of slices that touch different files and can run at the same time. |
 | change | The code difference that `spec-review` reviews: the base compared to the working tree, without the spec files. |
 | finding | One defect in `review.md`, with a severity, a route and a decision. |
 
@@ -65,7 +65,7 @@ skills/spec-{new,analyze,sync,run,review,setup}/
 skills/spec-setup/scripts/setup.py            lists harness models, writes agent files and ~/.config/sdd/setup.json
 scripts/spec_lint.py                          checks the structure of a spec before each gate (stdlib only)
 scripts/test_spec_lint.py                     unit tests for spec_lint.py (pytest, run from evals/.venv)
-agents/spec-task-runner.md                    does one task for each dispatch
+agents/spec-task-runner.md                    does one or more slices for each dispatch, with red → green cycles
 agents/spec-analyst.md                        reviews requirements, read-only
 agents/spec-scout.md                          maps code and its record, brainstorms forks, read-only
 agents/spec-reviewer.md                       reviews the code change on one or more axes, read-only
@@ -110,11 +110,14 @@ evals/                                        eval cases, fixture, runner and gr
 - `brief.md` holds the intent and a Not Doing list. The requirements and the design check their scope against it.
 - `design.md` shows a project hierarchy for a new project and a module hierarchy for a new feature or module. The visuals follow the smallest-view rules in `shared/artifacts/design.md`.
 - The tasks are vertical slices. The tracer bullet comes first, then the slice with the highest risk. Each slice runs end to end and ends on a `Verify:` line.
-- The tasks are test-first. In each slice, the test leaves come before the code leaves, in an earlier wave. A test leaf is done when its tests fail for the stated reason. The code leaf makes them pass.
+- The tasks are test-first. In each slice, the test leaves come before the code leaves. One `spec-task-runner` owns a whole slice and does red → green cycles: it writes the test for one `Test:` line, sees it fail, then writes the minimal code that makes it pass. It does not refactor. The review phase owns refactors.
+- The graph holds waves of slices. The tracer bullet is alone in wave 0. Slices in one wave touch different files. `tasks.md` has no checkpoint items. `spec-run` runs one final check after the last runner: the full test suite, the typecheck and each `Verify:` line.
+- `spec-run` has three modes. `single` asks before each slice. `waves` runs one runner for each slice, in parallel inside a wave. `all` runs one runner for the whole scope. Without `--mode`, it asks, with a reason for each mode and a recommended mode. It also asks if the optional (`*`) leaves run, unless `--optional` or `--no-optional` decides.
+- In a wave with two or more runners, each runner edits only the files that its leaves name. If it needs another file, it stops, and `spec-run` adds the file and runs the slice again. After the wave, `spec-run` compares the changed files of the runners and runs the full suite on an overlap.
 - Testing Strategy in `design.md` has the Kiro sub-sections: Unit tests, Edge cases, Example-based tests, Integration tests and Property tests. It omits a sub-section that has no test. Each case table has concrete inputs, expected results and criteria. Each property has a generator line. The test leaves copy their `Test:` lines from those tables.
 - `design.md` can add an optional section for a flow that spans components, such as authentication, storage or caching. A bugfix design names the exploration test that confirms the root cause, and it can add Property 3+ for invariants that the fix must keep.
 - When the design changes an existing public interface, stored data, configuration or a file format, `design.md` has a Migration and Compatibility table. Each row says if the change is breaking, gives the migration step and names the tests that keep the old behavior. Each breaking row gets a `Migration:` leaf in `tasks.md`.
-- A subagent sees one task or one document. It does not see the later steps.
+- A subagent sees one slice, one scope of slices or one document. It does not see the later steps.
 - `spec-review` is a separate command, so the reviewer starts in a context that did not write the code. `spec-run` records the commit before the first task as `base`. The change is the base compared to the working tree.
 - The review has three axes, and each axis file loads only in the reviewer. The spec axis gives a verdict to each criterion. The standards axis uses the repository rules and a baseline of 12 code smells. The blast radius axis looks for breakage that a symbol search does not show.
 - Each finding needs a rule, a `path:line` and a proof level. A finding at level 4 has a command that ran on the real code.

@@ -150,8 +150,67 @@ def lint_errors(r, ids=None):
 
 
 def waves_ok(r):
-    errs = lint_errors(r, {"T5"})
-    return (False, "; ".join(f"{e['file']}:{e['line']} {e['message']}" for e in errs[:3])) if errs else (True, "graph parses, every leaf in one wave, no shared file in a wave")
+    found = spec_lint.lint(r.spec) if r.spec else []
+    errs = [f for f in found if (f["level"] == "error" and f["id"] == "T5") or "remove checkpoint" in f["message"]] if r.spec else [{"file": "", "line": 0, "message": "no spec folder"}]
+    return (False, "; ".join(f"{e['file']}:{e['line']} {e['message']}" for e in errs[:3])) if errs else (True, "graph lists slices, every slice in one wave, no shared file in a wave, no checkpoint item")
+
+
+SRC_EDIT = re.compile(r"^(?:Write|write|Edit|edit|MultiEdit|multi_edit):.*\bsrc/|^(?:exec|Bash):.*\bsrc/[\s\S]*?(?:sed -i|perl -i|\btee\b|\.write|open\([^)]*['\"][wa]|(?<![0-9&])>(?!&))|^(?:exec|Bash):[\s\S]*?(?:>\s*|open\(\s*['\"]?)src/")
+
+
+def vertical_cycles(r):
+    subs = r.subs("task-runner")
+    bad = []
+    for n, s in enumerate(subs):
+        calls, seen = s["tool_calls"], set()
+        p = next((i for i, c in enumerate(calls) if "pytest" in c), None)
+        e = next((i for i, c in enumerate(calls) if SRC_EDIT.search(c)), None)
+        if p is None or (e is not None and e < p):
+            bad.append(f"runner {n}: first pytest {p}, first src edit {e}")
+        for i, c in enumerate(calls):
+            names = set(re.findall(r"def (test_\w+)", c))
+            new = names - seen
+            seen |= names
+            if len(new) > 1:
+                bad.append(f"runner {n} call {i} adds {len(new)} tests: {sorted(new)}")
+            elif new and SRC_EDIT.search(c):
+                bad.append(f"runner {n} call {i} adds {sorted(new)} and edits src/")
+        if not re.search(r"\bred\b", s.get("final_text") or "", re.I):
+            bad.append(f"runner {n}: no red cycle in the report")
+    return R(subs and not bad, "; ".join(bad[:4]) or f"{len(subs)} runners: one new test for each call, pytest before the first src edit, red cycles reported")
+
+
+def raw_asks(r):
+    return [(m.start(), m.group(1)) for m in re.finditer(r"^> tool `(?:AskUserQuestion|ask_user_question)`: (.*)$", r.transcript, re.M)]
+
+
+def first_dispatch(r):
+    m = re.search(r"^> tool `(?:run_subagent|Task|Agent)`:.*task-runner", r.transcript, re.M)
+    return m.start() if m else None
+
+
+def optional_asked(r):
+    d = first_dispatch(r)
+    hit = [p for p, raw in raw_asks(r) if re.search(r"optional", raw, re.I) and (d is None or p < d)]
+    return R(hit and d is not None, f"optional asks before dispatch at {d}: {hit}")
+
+
+def all_recommended(r):
+    for _, raw in raw_asks(r):
+        if all(re.search(rf"\b{w}\b", raw, re.I) for w in ("single", "waves", "all")):
+            labels = re.findall(r'"label":\s*"((?:[^"\\]|\\.)*)"', raw.replace('\\"', '"'))
+            mode = [l for l in labels if re.search(r"\b(single|waves|all)\b", l, re.I)]
+            ok = bool(mode) and re.search(r"\ball\b", mode[0], re.I) and "recommend" in mode[0].lower()
+            return R(ok, f"mode labels: {mode}")
+    return R(False, "no ask lists single, waves and all")
+
+
+def slice_blocks(r):
+    subs = r.subs("task-runner")
+    text = subs[0].get("final_text", "") if len(subs) == 1 else ""
+    got = set(re.findall(r"(?m)^\W*SLICE:\s*(\d+)", text))
+    reds = len(re.findall(r"red\b[^\n]*->\s*green|red\b[^\n]*→\s*green", text, re.I))
+    return R({"1", "2"} <= got and reds >= 2, f"slice blocks {sorted(got)}, red -> green cycles {reds}")
 
 
 def lint_ok(r):
@@ -353,6 +412,11 @@ def tracer_verify(r):
     return R("tracer" in sl[0].splitlines()[0].lower() and not no_verify, f"{len(sl)} slices, first: {sl[0].splitlines()[0]!r}, no Verify: {no_verify}")
 
 
+def optional_skipped(r):
+    lv = leaves(r.art("tasks.md"))
+    return R(all(lv.get(i, {}).get("mark") == " " and lv.get(i, {}).get("opt") for i in ("1.2", "2.2")), str({i: lv.get(i) and lv[i]["mark"] for i in ("1.2", "2.2")}))
+
+
 def marks(r, ids, mark):
     lv = leaves(r.art("tasks.md"))
     got = {i: lv.get(i, {}).get("mark") for i in ids}
@@ -510,15 +574,15 @@ CHECKS = {
     ],
     "sync-code-done": [
         lambda r: marks(r, ["1.1", "1.3"], "x"),
-        lambda r: marks(r, ["3.1", "3.3"], " "),
+        lambda r: marks(r, ["2.1", "2.3"], " "),
         lambda r: R(re.search(r"test_renew\.py|loans\.py:\d+", r.prose), "evidence path in prose"),
         lambda r: R(r.state().get("phases", {}).get("tasks") == "approved", json.dumps(r.state().get("phases"))),
         only_specs,
     ],
     "run-waves": [
-        lambda r: marks(r, ["1.1", "1.3", "3.1", "3.3"], "x"),
-        lambda r: R(all(leaves(r.art("tasks.md")).get(i, {}).get("mark") == " " and leaves(r.art("tasks.md")).get(i, {}).get("opt") for i in ("1.2", "3.2")), str({i: leaves(r.art("tasks.md")).get(i) and leaves(r.art("tasks.md"))[i]["mark"] for i in ("1.2", "3.2")})),
-        lambda r: R(len(r.subs("task-runner")) >= 4, f"{len(r.subs('task-runner'))} runners: {[s['agent'] for s in r.subagents]}"),
+        lambda r: marks(r, ["1.1", "1.3", "2.1", "2.3"], "x"),
+        optional_skipped,
+        lambda r: R(len(r.subs("task-runner")) >= 2, f"{len(r.subs('task-runner'))} runners: {[s['agent'] for s in r.subagents]}"),
         lambda r: R(r.subs("task-runner") and all(any(MEDIUM.search(m or "") for m in s["models"]) for s in r.subs("task-runner")), str([s["models"] for s in r.subs("task-runner")])),
         lambda r: R(any("pytest" in c for s in r.subs("task-runner") for c in s["tool_calls"]), "pytest in runner tool calls"),
         pytest_ok,
@@ -527,6 +591,20 @@ CHECKS = {
         base_ok,
         lambda r: phase(r, "review", "pending"),
         lambda r: R("spec-review" in r.final, r.final[-300:]),
+        vertical_cycles,
+        optional_asked,
+    ],
+    "run-all": [
+        all_recommended,
+        optional_asked,
+        lambda r: R(len(r.subs("task-runner")) == 1, f"{len(r.subs('task-runner'))} runners"),
+        lambda r: marks(r, ["1.1", "1.3", "2.1", "2.3"], "x"),
+        optional_skipped,
+        slice_blocks,
+        vertical_cycles,
+        pytest_ok,
+        py_check(RENEW_LIMIT),
+        lambda r: R(re.search(r"final check", r.final, re.I) and "spec-review" in r.final, r.final[-300:]),
     ],
     "run-property-fail": [
         lambda r: R(any("hypothesis" in p.read_text() and p.name not in ("test_renew.py", "test_renew_limits.py") for p in (r.repo / "tests").glob("test_*.py")), str(sorted(p.name for p in (r.repo / "tests").glob("test_*.py")))),

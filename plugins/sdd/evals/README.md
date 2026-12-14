@@ -6,13 +6,13 @@ These evals run the sdd skills in Claude Code and Devin on a small Python projec
 
 | File | What it does |
 |---|---|
-| `evals.json` | The 16 evals: prompt, simulated-user script, stop rule and expectations. An eval with `stages` runs one session for each stage. |
+| `evals.json` | The 17 evals: prompt, simulated-user script, stop rule and expectations. An eval with `stages` runs one session for each stage. |
 | `fixtures/lending/` | The base project: a lending library package with one planted bug (a return on the due date costs one day of fee). |
 | `fixtures/history.sh` | Builds the base project as dated commits. The commit messages hold the reasons that `spec-scout` must find, for example the reverted holds queue (#14). |
 | `fixtures/overlays/` | Spec folders and code that an eval copies over the base project. `renewals-*` overlays stack on `renewals-approved`. `renewals-review-defects` holds three planted code defects. `renewals-review-clean` holds code with no planted defect. |
 | `run.py` | Runs the evals, one CLI call for each user reply. |
 | `logs.py` | Reads the session logs of the harness. Writes `transcript.md` and `subagents.json`. |
-| `grade.py` | Checks each run against its expectations. Writes `grading.json`. It imports `../scripts/spec_lint.py` for the wave check and the spec_lint expectation. |
+| `grade.py` | Checks each run against its expectations. Writes `grading.json`. It imports `../scripts/spec_lint.py` for the slice-wave check and the spec_lint expectation. |
 | `benchmark.py` | Combines the gradings into `benchmark.json` and `benchmark.md`. |
 
 ## Evals
@@ -29,12 +29,13 @@ These evals run the sdd skills in Claude Code and Devin on a small Python projec
 | 8 | analyze-defects | `spec-analyze` | Claude Code, Devin |
 | 9 | sync-req-added | `spec-sync` | Claude Code, Devin |
 | 10 | sync-code-done | `spec-sync` | Claude Code, Devin |
-| 11 | run-waves | `spec-run` | Claude Code, Devin |
+| 11 | run-waves | `spec-run` (waves mode, one runner for each slice) | Claude Code, Devin |
 | 12 | run-property-fail | `spec-run` | Claude Code, Devin |
 | 13 | review-defects | `spec-review` | Claude Code, Devin |
 | 14 | review-clean | `spec-review` | Claude Code, Devin |
 | 15 | chain-quickplan-search | `spec-new` → `spec-run` → `spec-review` → fix loop | Claude Code, Devin |
 | 16 | chain-review-fix-loop | `spec-review` → `spec-sync` → `spec-run` → delta `spec-review` | Claude Code, Devin |
+| 17 | run-all | `spec-run` (mode question, all mode, one runner) | Claude Code, Devin |
 
 ## Run
 

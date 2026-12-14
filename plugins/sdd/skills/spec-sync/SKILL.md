@@ -38,15 +38,17 @@ The `review` phase is last in each flow. `/spec-review` owns `review.md`.
    - Cite a path for each verdict.
    - Done when: each leaf that is not done has a class and evidence.
 5. **Propose the changes.** Show a table of the changes:
-   - For each uncovered criterion, add a test leaf and a code leaf. The test leaf comes first, in an earlier wave. Copy its `Test:` lines from the test tables of `design.md`.
+   - For each uncovered criterion, add a test leaf and a code leaf. The test leaf comes before the code leaf. Copy its `Test:` lines from the test tables of `design.md`.
    - Edit a leaf that does not agree with the artifacts.
    - Remove each orphan leaf. A leaf in a `Review fixes` slice cites a finding in `review.md`, so it is not an orphan.
    - Mark each `done` leaf with `[x]`.
+   - If the graph lists leaf ids or `tasks.md` has checkpoint items, it is from sdd 1.x. Rebuild the graph with slice ids, and remove the checkpoint items.
    - Show the diff. Ask: Apply all | Pick | Cancel.
 6. **Apply the changes.**
    - Keep the leaves marked `[x]`, the text that the user edited, and the `*` marks.
    - Put a new leaf in the slice whose behavior it extends. If the leaf adds a new behavior, make a new slice.
-   - Build the graph again for the changed leaves. The slice, sizing and wave rules are in `<root>/shared/artifacts/tasks.md`.
+   - Build the graph again for the changed slices. The slice, sizing and wave rules are in `<root>/shared/artifacts/tasks.md`.
+   - Renumber the slices to 1, 2, 3 with no gap only when no leaf of a renumbered slice is `[x]`. Else keep the ids.
    - Run `spec_lint` for the `tasks` phase per `<root>/shared/gate.md`. Fix each error finding.
    - Set the `tasks` phase to `approved`. If the `review` phase is `stale`, set it to `pending`.
-   - Done when: one or more leaves cover each criterion, or the user declined the change. Each leaf is in exactly one wave.
+   - Done when: one or more leaves cover each criterion, or the user declined the change. Each slice is in exactly one wave.

@@ -53,7 +53,7 @@ You are the orchestrator. You own `review.md`, `tasks.md`, the requirements file
    - Fix, route `spec`: add the criterion to `requirements.md` or `bugfix.md` per `<root>/shared/ears.md`. The decision is `spec → criterion <N.M>`. Then set every later phase in `order` to `stale` per `<root>/shared/state.md`. `/spec-sync` adds the leaves for the new criterion.
    - Waive: the decision is `waived: <reason>`.
    - Write each decision in `review.md`. Then set the verdict again per the artifact file.
-   - Done when: no finding has the decision `open`. Each fix leaf is in exactly one wave, and the graph JSON parses.
+   - Done when: no finding has the decision `open`. The Review fixes slice is alone in the last wave, and the graph JSON parses.
 7. **Close the round.**
    - If one or more findings have a `fix` or `spec` decision, tell the user the next commands in this sequence:
      1. `/spec-sync <name>`, only if a phase is `stale`.

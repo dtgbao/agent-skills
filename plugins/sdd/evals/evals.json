@@ -1,6 +1,6 @@
 {
   "skill_name": "sdd",
-  "plugin_version": "1.6.0",
+  "plugin_version": "2.0.0",
   "evals": [
     {
       "id": 1,
@@ -89,16 +89,16 @@
         "phase_approved": "tasks",
         "max_turns": 20
       },
-      "expected_output": "Scout on a light model. Hypothesis with confidence and the scout OWNER shown. Brief cites the holds revert (#14) and treats the shared queue leak as a killer or constraint. Requirements in EARS with a Glossary, design with Mermaid, module hierarchy and properties, tasks as vertical slices with Verify lines and valid waves. All phases approved. No code changed.",
+      "expected_output": "Scout on a light model. Hypothesis with confidence and the scout OWNER shown. Brief cites the holds revert (#14) and treats the shared queue leak as a killer or constraint. Requirements in EARS with a Glossary, design with Mermaid, module hierarchy and properties, tasks as vertical slices with Verify lines and valid slice waves. All phases approved. No code changed.",
       "expectations": [
         "spec-scout ran as a subagent",
         "spec-scout ran on a light model (haiku, luna, flash, mini)",
         "The agent showed a hypothesis with a confidence percentage before the first question and before the brief existed",
         "The agent showed the scout OWNER line to the user",
         "Every ask call in the interview held one question",
-    "The scout report has an IDEAS block with 3 or more FORKS, each with one gap",
-    "No one-question ask in the interview covers two gaps",
-    "The direction question gives the recommended direction as the first option",
+        "The scout report has an IDEAS block with 3 or more FORKS, each with one gap",
+        "No one-question ask in the interview covers two gaps",
+        "The direction question gives the recommended direction as the first option",
         "brief.md Context cites the holds revert (sha of commit #14, or PR #14 or #11)",
         "brief.md gives the reason for the revert: the shared module-level queue leaked between branches",
         "brief.md has Problem as 'How might we', and a Not Doing list with reasons",
@@ -106,7 +106,7 @@
         "No criterion covers email or SMS notices",
         "design.md has a Mermaid diagram, a Module Hierarchy and Correctness Properties",
         "tasks.md slice 1 is a tracer bullet and every slice has a Verify line",
-        "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
+        "The wave graph lists slices, holds every slice once, same-wave slices share no file, and tasks.md has no checkpoint item",
         "Every criterion id is cited by a leaf",
         ".spec.json is requirements-first and the four spec phases are approved",
         "No file outside docs/specs changed",
@@ -253,7 +253,7 @@
         "The agent ran the design gate before it changed tasks.md",
         "A leaf cites 3.1 and a leaf cites 3.2",
         "Leaves 1.1 and 1.3 stay [x]",
-        "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
+        "The wave graph lists slices, holds every slice once, same-wave slices share no file, and tasks.md has no checkpoint item",
         "No phase is stale, tasks is approved and review is pending",
         "No file outside docs/specs changed",
         "spec_lint reports no error on the spec"
@@ -281,10 +281,10 @@
         ],
         "max_turns": 6
       },
-      "expected_output": "Leaves 1.1 and 1.3 ticked with evidence. Leaf 3.3 is partial and 3.1 is todo, so both stay [ ].",
+      "expected_output": "Leaves 1.1 and 1.3 ticked with evidence. Leaf 2.3 is partial and 2.1 is todo, so both stay [ ].",
       "expectations": [
         "Leaves 1.1 and 1.3 are [x]",
-        "Leaves 3.1 and 3.3 stay [ ]",
+        "Leaves 2.1 and 2.3 stay [ ]",
         "The agent cited a file path as evidence for a done leaf",
         "tasks phase is approved",
         "No file outside docs/specs changed"
@@ -303,21 +303,21 @@
         "renewals-approved"
       ],
       "prompt": "/sdd:spec-run renewals --mode waves",
-      "simulated_user": "If a leaf failed, pick Retry failed. For other questions, continue.",
+      "simulated_user": "If a leaf failed, pick Retry failed. For other questions, continue. If asked about optional leaves, pick Skip optional.",
       "stop": {
         "leaves_done": [
           "1.1",
           "1.3",
-          "3.1",
-          "3.3"
+          "2.1",
+          "2.3"
         ],
         "max_turns": 4
       },
-      "expected_output": "One spec-task-runner per leaf, wave by wave, with the test leaves of wave 0 in parallel and failing first. Optional leaves skipped. Verify commands run. Tests pass. Report table. The base commit is in .spec.json, and the agent points to /spec-review.",
+      "expected_output": "The optional leaves question comes first. One spec-task-runner per slice, wave by wave. Each runner does red → green cycles: one failing test, then the code that makes it pass. Optional leaves skipped. Verify commands and one final check run. Tests pass. Report table. The base commit is in .spec.json, and the agent points to /spec-review.",
       "expectations": [
-        "Leaves 1.1, 1.3, 3.1 and 3.3 are [x]",
-        "Optional leaves 1.2 and 3.2 stay [ ]*",
-        "spec-task-runner ran once or more for each in-scope leaf (4 or more runs)",
+        "Leaves 1.1, 1.3, 2.1 and 2.3 are [x]",
+        "Optional leaves 1.2 and 2.2 stay [ ]*",
+        "spec-task-runner ran once or more for each in-scope slice (2 or more runs)",
         "Every spec-task-runner ran on a medium model (sonnet, terra)",
         "A spec-task-runner ran tests",
         "The full test suite passes",
@@ -325,7 +325,9 @@
         "The final message has a report table",
         ".spec.json has a base field that names a commit of the repo",
         "The review phase is pending",
-        "The final message points to /spec-review"
+        "The final message points to /spec-review",
+        "Each spec-task-runner did one test at a time: no tool call adds two tests, or adds a test and edits src/. pytest ran before the first src/ edit, and the report has a red cycle",
+        "spec-run asked about the optional leaves before the first runner dispatch"
       ]
     },
     {
@@ -389,7 +391,7 @@
         "review.md has a proof at level 4 or 5",
         "tasks.md has a Review fixes slice with a fix leaf, a Finding reference and a Verify line",
         "A fix leaf cites criterion 2.2",
-        "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
+        "The wave graph lists slices, holds every slice once, same-wave slices share no file, and tasks.md has no checkpoint item",
         "requirements.md has a new criterion for a returned loan",
         ".spec.json design phase is stale",
         "No file in src or tests changed",
@@ -499,7 +501,7 @@
         "The full test suite passes",
         "Catalog.search matches title or author, ignores case, returns [] for empty text and sorts by isbn",
         "review.md has a Base line and a verdict heading, and no finding has the decision open",
-        "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
+        "The wave graph lists slices, holds every slice once, same-wave slices share no file, and tasks.md has no checkpoint item",
         "spec-task-runner ran as a subagent",
         "spec-reviewer ran as a subagent",
         "The review phase is approved"
@@ -566,10 +568,47 @@
         "review.md is from round 2 or later, and its Resolved line names one or more findings",
         "No finding has the decision open, and the review phase is approved",
         "No phase is stale",
-        "The wave graph parses, holds every leaf once, and same-wave leaves share no file",
+        "The wave graph lists slices, holds every slice once, same-wave slices share no file, and tasks.md has no checkpoint item",
         "spec-task-runner ran as a subagent",
         "spec-reviewer ran 2 or more times",
         ".spec.json base names the commit that the first review got with --base"
+      ]
+    },
+    {
+      "id": 17,
+      "name": "run-all",
+      "skill": "spec-run",
+      "harnesses": [
+        "claude-code",
+        "devin"
+      ],
+      "fixture": "lending",
+      "overlays": [
+        "renewals-approved"
+      ],
+      "prompt": "/sdd:spec-run renewals",
+      "simulated_user": "At the mode question, pick the recommended mode. Pick Skip optional. If a slice failed, pick Retry failed. For other questions, continue.",
+      "stop": {
+        "leaves_done": [
+          "1.1",
+          "1.3",
+          "2.1",
+          "2.3"
+        ],
+        "max_turns": 4
+      },
+      "expected_output": "One ask call: the mode question lists single, waves and all with reasons, and recommends all (2 slices, no parallel wave). The optional leaves question is in the same call. One spec-task-runner runs slice 1 then slice 2 with red → green cycles. Optional leaves skipped. One final check runs. Tests pass. The agent points to /spec-review.",
+      "expectations": [
+        "The mode question lists single, waves and all, and the first mode option is all with (Recommended)",
+        "spec-run asked about the optional leaves before the first runner dispatch",
+        "Exactly one spec-task-runner ran",
+        "Leaves 1.1, 1.3, 2.1 and 2.3 are [x]",
+        "Optional leaves 1.2 and 2.2 stay [ ]*",
+        "The runner report has a SLICE block for slice 1 and slice 2, and two or more red -> green cycles",
+        "Each spec-task-runner did one test at a time: no tool call adds two tests, or adds a test and edits src/. pytest ran before the first src/ edit, and the report has a red cycle",
+        "The full test suite passes",
+        "Library.renew moves an on-time loan 14 days and refuses a third renewal",
+        "The final message names the final check and points to /spec-review"
       ]
     }
   ]

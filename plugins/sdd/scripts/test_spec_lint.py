@@ -111,7 +111,7 @@ TASKS_MD = """\
 ## Task Dependency Graph
 
 ```json
-{"waves": [{"id": "1", "tasks": ["1.1"]}, {"id": "2", "tasks": ["1.2"]}, {"id": "3", "tasks": ["2.1"]}]}
+{"waves": [{"id": "0", "slices": ["1"]}, {"id": "1", "slices": ["2"]}]}
 ```
 """
 
@@ -225,9 +225,35 @@ BUGFIX_TASKS_MD = """\
 ## Task Dependency Graph
 
 ```json
-{"waves": [{"id": "1", "tasks": ["1.1"]}, {"id": "2", "tasks": ["1.2"]}, {"id": "3", "tasks": ["2.1"]}, {"id": "4", "tasks": ["2.2"]}]}
+{"waves": [{"id": "0", "slices": ["1"]}, {"id": "1", "slices": ["2"]}]}
 ```
 """
+
+
+SLICE_3 = """\
+- [ ] 3. Submitter sees a saved submission
+  - [ ] 3.1 **Add the saved-submission view**
+    - _Requirements: 1.1_
+    - Outcome: the view shows a saved submission
+    - `app/view.py`
+  - Verify: `pytest tests/test_view.py` → the view shows the record
+
+"""
+
+FIX_SLICE_3 = """\
+- [ ] 3. Review fixes (round 1)
+  - [ ] 3.1 Fix [R1-01]: submit accepts an empty name
+    - `app/view.py`, regression test `tests/test_view.py::test_empty_name`
+    - _Finding: R1-01_
+  - Verify: `pytest tests/test_view.py` → an empty name gets a 400 response
+
+"""
+
+
+def with_graph(text, waves, extra=""):
+    head = text[: text.index("## Task Dependency Graph")]
+    graph = json.dumps({"waves": [{"id": i, "slices": w} for i, w in enumerate(waves)]})
+    return head + extra + "## Task Dependency Graph\n\n```json\n" + graph + "\n```\n"
 
 
 def write_spec(
@@ -498,6 +524,66 @@ class TestTasks:
         found = lint(feature_spec, "tasks")
         msgs = [f["message"] for f in errors(found)]
         assert any("Task Dependency Graph" in m for m in msgs)
+
+    def test_legacy_leaf_graph(self, feature_spec):
+        text = (feature_spec / "tasks.md").read_text()
+        head = text[: text.index("## Task Dependency Graph")]
+        (feature_spec / "tasks.md").write_text(
+            head + '## Task Dependency Graph\n\n```json\n{"waves": [{"id": 0, "tasks": ["1.1"]}]}\n```\n'
+        )
+        found = lint(feature_spec, "tasks")
+        msgs = [f["message"] for f in errors(found) if f["id"] == "T5"]
+        assert any("lists leaves" in m and "/spec-sync" in m for m in msgs)
+
+    def test_slice_in_no_wave(self, feature_spec):
+        text = (feature_spec / "tasks.md").read_text()
+        (feature_spec / "tasks.md").write_text(with_graph(text, [["1"]]))
+        found = lint(feature_spec, "tasks")
+        msgs = [f["message"] for f in errors(found)]
+        assert "slice 2 is in no wave" in msgs
+
+    def test_same_wave_slices_share_a_file(self, feature_spec):
+        text = (feature_spec / "tasks.md").read_text()
+        clash = SLICE_3.replace("`app/view.py`", "`tests/test_submit_properties.py`")
+        (feature_spec / "tasks.md").write_text(with_graph(text, [["1"], ["2", "3"]], clash))
+        found = lint(feature_spec, "tasks")
+        msgs = [f["message"] for f in errors(found)]
+        assert any("slices 2 and 3 both touch tests/test_submit_properties.py" in m for m in msgs)
+
+    def test_same_wave_slices_with_different_files_pass(self, feature_spec):
+        text = (feature_spec / "tasks.md").read_text()
+        (feature_spec / "tasks.md").write_text(with_graph(text, [["1"], ["2", "3"]], SLICE_3))
+        found = lint(feature_spec, "tasks")
+        assert "T5" not in ids(found, "error")
+
+    def test_tracer_not_alone_in_first_wave(self, feature_spec):
+        text = (feature_spec / "tasks.md").read_text()
+        (feature_spec / "tasks.md").write_text(with_graph(text, [["1", "2"]]))
+        found = lint(feature_spec, "tasks")
+        msgs = [f["message"] for f in errors(found)]
+        assert any("tracer bullet (slice 1) is not alone" in m for m in msgs)
+
+    def test_wave_order_against_document_order(self, feature_spec):
+        text = (feature_spec / "tasks.md").read_text()
+        (feature_spec / "tasks.md").write_text(with_graph(text, [["1"], ["3"], ["2"]], SLICE_3))
+        found = lint(feature_spec, "tasks")
+        msgs = [f["message"] for f in errors(found)]
+        assert any("slice 3 is in an earlier wave than slice 2" in m for m in msgs)
+
+    def test_review_fixes_not_alone_in_last_wave(self, feature_spec):
+        text = (feature_spec / "tasks.md").read_text()
+        (feature_spec / "tasks.md").write_text(with_graph(text, [["1"], ["2", "3"]], FIX_SLICE_3))
+        found = lint(feature_spec, "tasks")
+        msgs = [f["message"] for f in errors(found)]
+        assert any("Review fixes slice 3 is not alone" in m for m in msgs)
+
+    def test_checkpoint_item_is_a_warning(self, feature_spec):
+        text = (feature_spec / "tasks.md").read_text()
+        cp = "- [ ] 3. Checkpoint — run tests, ask user on questions\n\n"
+        (feature_spec / "tasks.md").write_text(with_graph(text, [["1"], ["2"]], cp))
+        found = lint(feature_spec, "tasks")
+        assert any("remove checkpoint 3" in f["message"] for f in warnings(found))
+        assert errors(found) == []
 
     def test_slice_with_no_verify_line(self, feature_spec):
         text = (feature_spec / "tasks.md").read_text()
