@@ -14,8 +14,8 @@ Spec: $ARGUMENTS. If the user gives no name, list the folders in `docs/specs/` a
 
 The upstream artifact leads, and the downstream artifact follows. The flow is the `order` field in `.spec.json` (see `<root>/shared/state.md`):
 
-- Requirements-First and Quick Plan: brief, requirements, design, tasks.
-- Design-First: brief, design, requirements, tasks.
+- Requirements-First and Quick Plan: requirements, design, tasks.
+- Design-First: design, requirements, tasks.
 - Bugfix: bugfix, design, tasks.
 
 The `review` phase is last in each flow. `/spec-review` owns `review.md`.

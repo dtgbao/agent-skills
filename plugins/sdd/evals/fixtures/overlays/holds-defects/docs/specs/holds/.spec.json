@@ -1,6 +1,6 @@
 {
   "name": "holds",
   "workflow": "requirements-first",
-  "order": ["brief", "requirements", "design", "tasks", "review"],
-  "phases": { "brief": "approved", "requirements": "approved", "design": "approved", "tasks": "pending", "review": "pending" }
+  "order": ["requirements", "design", "tasks", "review"],
+  "phases": { "requirements": "approved", "design": "approved", "tasks": "pending", "review": "pending" }
 }

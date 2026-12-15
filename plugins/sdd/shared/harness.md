@@ -9,7 +9,7 @@ Each term has one meaning in every sdd file.
 | Term | Meaning |
 |---|---|
 | spec | The folder `docs/specs/<name>/` and the artifacts in it. |
-| artifact | One spec file: `brief.md`, `requirements.md`, `bugfix.md`, `design.md`, `tasks.md` or `review.md`. |
+| artifact | One spec file: `requirements.md`, `bugfix.md`, `design.md`, `tasks.md` or `review.md`. |
 | phase | The state of one artifact in `.spec.json`: `pending`, `draft`, `approved` or `stale`. |
 | gate | A hard stop after one artifact. The user approves the artifact or asks for changes. The rules are in `<root>/shared/gate.md`. |
 | criterion | One numbered acceptance criterion (`N.M`) in `requirements.md` or `bugfix.md`. |

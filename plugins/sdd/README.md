@@ -3,7 +3,7 @@
 The `sdd` plugin writes a spec before any code. The user approves each spec file at a gate. Then the plugin runs the tasks of the spec and reviews the code.
 
 ```text
-feature:  brief.md → requirements.md → design.md → tasks.md → run → review.md   (Design-First writes design.md before requirements.md)
+feature:  requirements.md → design.md → tasks.md → run → review.md   (Design-First writes design.md before requirements.md)
 bugfix:   bugfix.md → design.md → tasks.md → run → review.md
 ```
 
@@ -24,8 +24,8 @@ In all harnesses except Claude Code, run `/spec-setup` one time after you instal
 
 | Skill | Arguments | What it does |
 |---|---|---|
-| `spec-new` | `[idea]` | Picks a workflow (Requirements-First, Design-First, Bugfix or Quick Plan). Interviews the user to a brief. Writes each artifact and stops at a gate after each one. |
-| `spec-analyze` | `<name>` | Reviews all requirements together. Finds conflicts, ambiguity, missing edge and failure cases, and scope that does not match the brief. |
+| `spec-new` | `[idea]` | Picks a workflow (Requirements-First, Design-First, Bugfix or Quick Plan). Interviews the user to a shared intent. Writes each artifact and stops at a gate after each one. |
+| `spec-analyze` | `<name>` | Reviews all requirements together. Finds conflicts, ambiguity, missing edge and failure cases, and scope that does not match the Introduction. |
 | `spec-sync` | `<name>` | Makes `tasks.md` agree with edited upstream artifacts and with code that already exists. |
 | `spec-run` | `<name> [task-id] [--mode single\|waves\|all] [--optional\|--no-optional]` | Runs the slices one at a time, in parallel waves, or all in one runner. Each runner does red → green cycles. Runs the `Verify:` line of each slice, then one final check. |
 | `spec-review` | `<name> [--base <ref>]` | Reviews the code change of the spec on three axes: spec, standards and blast radius. Writes `review.md`. Each finding becomes a fix leaf, a new criterion or a waiver. |
@@ -43,7 +43,7 @@ Only the user can start these six skills. The command form depends on the harnes
 
 | Term | Meaning |
 |---|---|
-| artifact | One spec file: `brief.md`, `requirements.md`, `bugfix.md`, `design.md`, `tasks.md` or `review.md`. |
+| artifact | One spec file: `requirements.md`, `bugfix.md`, `design.md`, `tasks.md` or `review.md`. |
 | phase | The state of one artifact in `.spec.json`: `pending`, `draft`, `approved` or `stale`. |
 | gate | A hard stop after one artifact. The user approves it or asks for changes. |
 | slice | A top-level group in `tasks.md`. It builds one observable behavior end to end. |
@@ -71,7 +71,7 @@ agents/spec-scout.md                          maps code and its record, brainsto
 agents/spec-reviewer.md                       reviews the code change on one or more axes, read-only
 shared/                                       plain files that the skills read
   harness.md                                  terms, root path, input, ask, dispatch and setup gate rules
-  discovery.md                                scout, hypothesis, fork interview and directions, then brief.md
+  discovery.md                                scout, hypothesis, fork interview, hand-off table and directions
   state.md  gate.md  ears.md  correctness.md
   workflows/  artifacts/
   review/                                     one file for each review axis: spec, standards, blast radius
@@ -97,7 +97,7 @@ evals/                                        eval cases, fixture, runner and gr
 - The shared files live outside the skill system. The skills read them without a description.
 - Each workflow file loads only when the user picks that workflow.
 - Each step ends on a Done-when line. The agent can test that line.
-- Each gate runs `scripts/spec_lint.py` before it shows the artifact. The script checks the structure that a script can check: EARS forms, test cases, property generators, test order, waves and traceability. It prints one finding per line with the gap id, for example `tasks.md:16 T1 test leaf 1.3 comes after code leaf 1.2`. The agent fixes each error finding before the user sees the gate. A warning needs a fix or a reason at the gate. One `info:` line names the optional parts that the artifact omits, with their conditions, and needs no action. The evals use the same checks.
+- Each gate runs `scripts/spec_lint.py` before it shows the artifact. The script checks the structure that a script can check: EARS forms, Introduction sub-sections, test cases, property generators, test order, waves and traceability. It prints one finding per line with the gap id, for example `tasks.md:16 T1 test leaf 1.3 comes after code leaf 1.2`. The agent fixes each error finding before the user sees the gate. A warning needs a fix or a reason at the gate. One `info:` line names the optional parts that the artifact omits, with their conditions, and needs no action. The evals use the same checks.
 - Discovery dispatches `spec-scout` first, on a light model. The report has two blocks:
   - FACTS: the owner, the flow and prior art. The scout reads the record (commits, PRs) to find why the code is the way it is. It also searches the full log for each noun of the idea, so it finds code that the team removed. A greenfield idea has no FACTS.
   - IDEAS: 2–4 readings of the intent, 4–6 variations, and 3–8 forks. A fork is one intent decision where the readings split. Each fork has one gap and a lean.
@@ -106,8 +106,8 @@ evals/                                        eval cases, fixture, runner and gr
 - Discovery shows a hypothesis with a confidence percentage. The user accepts or changes the scout map.
 - The interview asks one fork in each call. The lean of the fork is the guess. Each answer can close forks and open new ones. If an answer rules out every reading, the main agent writes new variations.
 - The interview stops when no fork is open and the agent can predict the next three answers.
-- After the interview, the main agent groups the variations into 2–3 directions. It knows the approved intent at that point. It recommends one direction, and the user picks one.
-- `brief.md` holds the intent and a Not Doing list. The requirements and the design check their scope against it.
+- Discovery writes no file and has no gate. Kiro has no brief, so sdd has none. The intent goes into the Introduction of `requirements.md`: `### Business Context`, `### Success Criteria`, `### Constraints` and `### Out of Scope`. The design and the review check their scope against these sub-sections. The user approves the intent at the gate of the first artifact. That gate also lists each criterion that came from a guess.
+- At the design step, the main agent groups the variations into 2–3 directions. It knows the approved intent at that point. It recommends one direction, and the user picks one. `design.md` Key design decisions records the pick and each rejected direction.
 - `design.md` shows a project hierarchy for a new project and a module hierarchy for a new feature or module. The visuals follow the smallest-view rules in `shared/artifacts/design.md`.
 - The tasks are vertical slices. The tracer bullet comes first, then the slice with the highest risk. Each slice runs end to end and ends on a `Verify:` line.
 - The tasks are test-first. In each slice, the test leaves come before the code leaves. One `spec-task-runner` owns a whole slice and does red → green cycles: it writes the test for one `Test:` line, sees it fail, then writes the minimal code that makes it pass. It does not refactor. The review phase owns refactors.

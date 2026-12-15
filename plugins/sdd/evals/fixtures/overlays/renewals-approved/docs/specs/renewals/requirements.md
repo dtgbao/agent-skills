@@ -4,6 +4,26 @@
 
 A member renews an active loan at a branch kiosk. The renewal moves the due date 14 days later. The Library refuses renewals that break the limits.
 
+
+### Business Context
+
+Desk staff spend the first hour of each day on renewal requests. Members at branch kiosks renew without a trip to the desk.
+
+### Success Criteria
+
+- A renewal on or before the due date moves the due date 14 days later.
+- A third renewal is refused.
+
+### Constraints
+
+- Stdlib only.
+- Callers pass the date in. The Library never reads the clock — 354efa2 (#4)
+
+### Out of Scope
+
+- Renewal fees — the branch policy has no fee for renewals.
+- Holds that block renewals — holds do not exist.
+
 ## Glossary
 
 - **Library**: the `Library` class that owns the loans of one branch.

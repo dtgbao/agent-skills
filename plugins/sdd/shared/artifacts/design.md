@@ -16,7 +16,8 @@ Done when:
 - If the Flow runs 2 or more components together, Testing Strategy has Integration tests. If you omit them, give the reason at the gate.
 - If the design changes an existing public interface, stored data, configuration or a file format, the design has a Migration and Compatibility section. Each row says if the change is breaking. A breaking row has a migration step. Each row names the existing tests or the Testing Strategy rows that keep the old behavior. Omit the section when the design adds only new code.
 - Each non-functional constraint has an owner component. Examples: latency, security, compliance.
-- If a brief exists, the approach follows the Direction of the brief. The Constraint of the brief has an owner component.
+- If the Directions step of `<root>/shared/discovery.md` ran, Key design decisions names the chosen direction with its reason. It has one `Rejected <direction>: <reason>` line for each other direction.
+- Each binding constraint from discovery has an owner component.
 
 ## Testing Strategy sub-sections
 
@@ -100,6 +101,7 @@ Skeleton (feature):
 
 **Key design decisions:**
 - <decision>: <reason>
+- Rejected <direction>: <reason>
 
 ## Architecture
 

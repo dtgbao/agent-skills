@@ -18,11 +18,12 @@ A gate is a hard stop after one artifact. Do not write the next artifact until t
 
    | Artifact | Count line |
    |---|---|
-   | brief | number of directions compared, number of Not Doing items |
    | requirements | number of requirements, number of criteria |
    | design | number of components, number of properties |
    | tasks | number of slices, number of leaves |
    | review | the verdict, the number of findings for each severity, the number of waived findings |
+
+   At the first gate of a spec, also list each guess from discovery. A guess is a criterion id, or a design decision in Design-First. Ask each open question of discovery here.
 
 3. **Ask for a decision.** Options: Approve | Request changes. At the requirements gate, add a third option: Analyze first. This option runs the `/spec-analyze` steps.
 4. **Apply changes.** If the user picks Request changes, ask what to change. Edit the artifact. Then go back to step 1.

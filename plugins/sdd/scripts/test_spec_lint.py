@@ -32,6 +32,26 @@ def warnings(findings):
 REQUIREMENTS_MD = """\
 # Feature Requirements
 
+## Introduction
+
+A user submits a form, and the system saves valid data.
+
+### Business Context
+
+Support staff retype paper forms each day.
+
+### Success Criteria
+
+- A valid form gives a saved record.
+
+### Constraints
+
+- Stdlib only.
+
+### Out of Scope
+
+- File uploads — the form has text fields only.
+
 ## Glossary
 
 - **Submission**: A record created when a user submits the form.
@@ -873,3 +893,39 @@ class TestCli:
         )
         assert result.returncode == 0
         assert "0 errors, 0 warnings" in result.stdout
+
+
+# ---------- INTRO: Introduction sub-sections ----------
+
+
+class TestIntro:
+    def intro(self, spec):
+        return [f for f in lint(spec, "requirements") if f["id"] == "INTRO"]
+
+    def test_missing_sub_section_is_a_warning(self, feature_spec):
+        p = feature_spec / "requirements.md"
+        p.write_text(p.read_text().replace("### Constraints\n\n- Stdlib only.\n\n", ""))
+        found = self.intro(feature_spec)
+        assert [f["message"] for f in found] == ["no '### Constraints' under Introduction"]
+        assert all(f["level"] == "warning" for f in found)
+
+    def test_empty_sub_section_is_a_warning(self, feature_spec):
+        p = feature_spec / "requirements.md"
+        p.write_text(p.read_text().replace("- Stdlib only.\n", ""))
+        assert [f["message"] for f in self.intro(feature_spec)] == ["'### Constraints' is empty"]
+
+    def test_out_of_scope_item_without_reason(self, feature_spec):
+        p = feature_spec / "requirements.md"
+        p.write_text(p.read_text().replace("- File uploads — the form has text fields only.", "- File uploads"))
+        assert [f["message"] for f in self.intro(feature_spec)] == ["Out of Scope item has no reason"]
+
+    def test_legacy_brief_skips_the_check(self, feature_spec):
+        p = feature_spec / "requirements.md"
+        text = p.read_text()
+        p.write_text(text[: text.index("## Introduction")] + text[text.index("## Glossary") :])
+        assert [f["message"] for f in self.intro(feature_spec)] == ["no '## Introduction' section"]
+        (feature_spec / "brief.md").write_text("# Brief\n")
+        assert self.intro(feature_spec) == []
+
+    def test_bugfix_spec_has_no_intro_check(self, bugfix_spec):
+        assert self.intro(bugfix_spec) == []

@@ -6,8 +6,8 @@ The spec folder is `docs/specs/<name>/`. The state file is `docs/specs/<name>/.s
 {
   "name": "<name>",
   "workflow": "requirements-first | design-first | bugfix | quick-plan",
-  "order": ["brief", "requirements", "design", "tasks", "review"],
-  "phases": { "brief": "pending", "requirements": "pending", "design": "pending", "tasks": "pending", "review": "pending" }
+  "order": ["requirements", "design", "tasks", "review"],
+  "phases": { "requirements": "pending", "design": "pending", "tasks": "pending", "review": "pending" }
 }
 ```
 
@@ -17,9 +17,9 @@ The `order` field lists the phases in the sequence that the workflow writes them
 
 | Workflow | `order` |
 |---|---|
-| `requirements-first` | `brief, requirements, design, tasks, review` |
-| `quick-plan` | `brief, requirements, design, tasks, review` |
-| `design-first` | `brief, design, requirements, tasks, review` |
+| `requirements-first` | `requirements, design, tasks, review` |
+| `quick-plan` | `requirements, design, tasks, review` |
+| `design-first` | `design, requirements, tasks, review` |
 | `bugfix` | `requirements, design, tasks, review` |
 
 `phases` has one key for each entry in `order`.
@@ -30,13 +30,12 @@ A spec from an earlier sdd version can have no `review` entry. The skill that ne
 
 | Phase | File |
 |---|---|
-| `brief` | `brief.md` |
 | `requirements` | `requirements.md`. If the workflow is `bugfix`, the file is `bugfix.md`. |
 | `design` | `design.md` |
 | `tasks` | `tasks.md` |
 | `review` | `review.md` |
 
-If a spec has no `brief` phase, the brief rules do not apply to it.
+A spec from sdd 2.x or earlier can have a `brief` phase and a `brief.md` file. Leave them as they are. Read `brief.md` as extra intent. New specs have no `brief` phase.
 
 ## Phase values
 

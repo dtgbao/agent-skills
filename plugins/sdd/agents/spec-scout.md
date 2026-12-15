@@ -51,7 +51,7 @@ If `greenfield: yes`, skip steps 1 and 2. Write `FACTS: none (greenfield)` in pl
 
 ## Ownership
 
-You read, and the caller writes. Use Bash only for `git` and `gh` queries that read. The caller owns the interview, the directions and the brief.
+You read, and the caller writes. Use Bash only for `git` and `gh` queries that read. The caller owns the interview, the directions and the spec files.
 
 ## Report (use this exact format)
 

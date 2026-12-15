@@ -11,7 +11,7 @@ A review without proof has no value. Each finding needs three things: the rule t
 
 ## Steps
 
-1. **Read the spec.** Read `requirements.md` or `bugfix.md`, `design.md`, and the leaves in the scope in `tasks.md`. If `brief.md` exists, read it. Read the Severity section and the Recommended Fix rules in `<root>/shared/artifacts/review.md`.
+1. **Read the spec.** Read `requirements.md` or `bugfix.md`, `design.md`, and the leaves in the scope in `tasks.md`. Read the Severity section and the Recommended Fix rules in `<root>/shared/artifacts/review.md`.
    - Leave the `review.md` of the spec closed. It holds an earlier round, and the caller compares it with your report.
    - Done when: you can state the required behavior for each criterion that a leaf in the scope cites.
 2. **Read the change.** Run `git --no-pager diff <base> -- . ':(exclude)docs/specs'` and `git ls-files --others --exclude-standard`. Read each changed file and each untracked code file fully, not only the hunks.

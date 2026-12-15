@@ -11,10 +11,11 @@ Done when:
 - Each input has a bound or a format: length, range or type.
 - Each happy-path criterion has one or more failure or edge criteria. Examples: invalid input, a dependency is down, empty input, concurrent calls.
 - No criterion uses an adjective without a measure. Examples of such adjectives: "fast", "secure", "user-friendly".
-- If a brief exists, these rules also apply:
-  - The scope is the Outcome of the brief.
-  - Each Success line has one or more criteria.
-  - No criterion covers a Not Doing item.
+- The Introduction has the sub-sections Business Context, Success Criteria, Constraints and Out of Scope. Discovery fills them per `<root>/shared/discovery.md` step 5.
+  - Business Context says who gets the benefit and why the work starts now, in the words of the user.
+  - Each Success Criteria line is observable: a number, a state or a demo. Each line has one or more criteria.
+  - Each Constraints line from the record cites a sha or a PR, or starts with `Inference:` or `Silent:`.
+  - Out of Scope has one or more items. Each item has a reason. No criterion covers an Out of Scope item.
 
 Skeleton:
 
@@ -23,7 +24,24 @@ Skeleton:
 
 ## Introduction
 
-<what the feature does and who uses it, 1 paragraph. If a brief exists, use its Problem and Users.>
+<what the feature does and who uses it, 1 paragraph>
+
+### Business Context
+
+<who gets the benefit and why the work starts now>
+
+### Success Criteria
+
+- <observable result: a number, a state or a demo>
+
+### Constraints
+
+- <binding limit>
+- <record constraint> — <sha | PR #n>
+
+### Out of Scope
+
+- <item> — <reason>
 
 ## Glossary
 

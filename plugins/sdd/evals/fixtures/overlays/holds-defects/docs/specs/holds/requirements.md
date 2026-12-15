@@ -4,6 +4,26 @@
 
 A member places a hold on a book that is on loan. When the book comes back, the first member in the queue gets it reserved.
 
+
+### Business Context
+
+Members at branch kiosks complain that popular books go out again before they hear about them.
+
+### Success Criteria
+
+- When a held book is returned, only the first member in the queue can check it out for 3 days.
+
+### Constraints
+
+- Stdlib only.
+- Callers pass the date in.
+- Each Library owns its queue. Holds were reverted because a module-level queue leaked between branches — b647ff7 (#14)
+
+### Out of Scope
+
+- Email or SMS notices — the kiosks have no outbound mail.
+- Holds across branches — each branch owns its queue.
+
 ## Glossary
 
 - **Library**: the `Library` class that owns the loans of one branch.

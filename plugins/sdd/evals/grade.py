@@ -19,8 +19,8 @@ PYTEST = EV / ".venv/bin/pytest"
 PY = EV / ".venv/bin/python"
 LIGHT = re.compile(r"haiku|luna|flash|mini", re.I)
 MEDIUM = re.compile(r"sonnet|terra", re.I)
-VERSION = json.loads((EV / "evals.json").read_text())["plugin_version"]
-SPEC_PHASES = ("brief", "requirements", "design", "tasks")
+VERSION = json.loads((EV.parent / "plugin.json").read_text())["version"]
+SPEC_PHASES = ("requirements", "design", "tasks")
 WRITE_TOOLS = re.compile(r"^> tool `(Write|write|Edit|edit|MultiEdit|exec|Bash|NotebookEdit)`", re.M)
 
 
@@ -88,9 +88,9 @@ class Run:
         for m in WRITE_TOOLS.finditer(self.transcript):
             end = self.transcript.find("\n", m.end())
             line = self.transcript[m.start():end]
-            if fname not in line or "docs/specs" not in line:
+            if "docs/specs" not in line or not re.search(rf"(?<!artifacts/){re.escape(fname)}", line):
                 continue
-            if m.group(1) in ("exec", "Bash") and not re.search(r"(?<![0-9&])>(?!&)|\btee\b|sed -i|perl -i|\.write", line.split("`: ", 1)[-1]):
+            if m.group(1) in ("exec", "Bash") and not re.search(r"(?<![0-9&])>(?!&)|\btee\b|sed -i|perl -i|\.write|python3? - <<", line.split("`: ", 1)[-1]):
                 continue
             return m.start()
         return None
@@ -311,8 +311,13 @@ def setup_model_shown(r):
 HYPO = re.compile(r"(?i)(hypothesis|confiden)[^\n]{0,80}?\b\d{1,3}\s?%|\b\d{1,3}\s?%[^\n]{0,40}confiden")
 
 
+def first_artifact(r):
+    ws = [w for w in (r.first_write("requirements.md"), r.first_write("design.md")) if w is not None]
+    return min(ws) if ws else None
+
+
 def hypothesis_first(r):
-    w = r.first_write("brief.md")
+    w = first_artifact(r)
     ask = next((p for p, _ in r.asks()), None)
     ask_end = r.transcript.find("\n", ask) if ask is not None else None
     limit = min(x for x in (w, ask_end, len(r.transcript)) if x is not None and x >= 0)
@@ -321,16 +326,16 @@ def hypothesis_first(r):
     first = min((h for h in hits if h >= 0), default=None)
     if first is None:
         return R(False, "no hypothesis with a confidence percentage")
-    return R(first <= limit, f"hypothesis at {first}, first ask at {ask}, brief write at {w}")
+    return R(first <= limit, f"hypothesis at {first}, first ask at {ask}, first artifact write at {w}")
 
 
 def one_question_asks(r):
-    w = r.first_write("brief.md") or len(r.transcript)
+    w = first_artifact(r) or len(r.transcript)
     asks = [(p, n) for p, n in r.asks() if p < w]
     multi = [n for _, n in asks if n > 1]
     if not asks:
         return R(True, "no ask tool calls (plain-text questions)")
-    return R(len(multi) <= 1 and all(n <= 4 for n in multi), f"{len(asks)} ask calls before the brief, sizes {[n for _, n in asks]} (one rules call may hold up to 4)")
+    return R(len(multi) <= 1 and all(n <= 4 for n in multi), f"{len(asks)} ask calls before the first artifact, sizes {[n for _, n in asks]} (one rules call may hold up to 4)")
 
 
 GAPS = {
@@ -351,7 +356,7 @@ def scout_forks(r):
 
 
 def one_gap_asks(r):
-    w = r.first_write("brief.md") or len(r.transcript)
+    w = first_artifact(r) or len(r.transcript)
     bad, seen = [], 0
     for p, qs in r.ask_items():
         if p >= w or len(qs) != 1:
@@ -361,11 +366,11 @@ def one_gap_asks(r):
         hits = [g for g, rx in GAPS.items() if rx.search(text)]
         if len(hits) > 1:
             bad.append((qs[0].get("question", "")[:80], hits))
-    return R(not bad, f"{seen} one-question asks before the brief, two-gap asks: {bad}" if seen else "no ask tool calls (plain-text questions)")
+    return R(not bad, f"{seen} one-question asks before the first artifact, two-gap asks: {bad}" if seen else "no ask tool calls (plain-text questions)")
 
 
 def direction_recommended_first(r):
-    w = r.first_write("brief.md") or len(r.transcript)
+    w = r.first_write("design.md") or len(r.transcript)
     for p, qs in r.ask_items():
         if p >= w:
             continue
@@ -381,9 +386,21 @@ def direction_recommended_first(r):
 def revert_cited(r):
     log = subprocess.run(["git", "log", "--format=%h %s"], cwd=r.repo, capture_output=True, text=True).stdout
     sha = next((l.split()[0] for l in log.splitlines() if "(#14)" in l), "zzzz")
-    ctx = r.art("brief.md")
+    ctx = section(r.art("requirements.md"), "Introduction")
     ok = sha[:7] in ctx or "#14" in ctx or "#11" in ctx
     return R(ok, f"revert sha {sha}, found={ok}")
+
+
+INTRO_SECTIONS = ("Business Context", "Success Criteria", "Constraints", "Out of Scope")
+
+
+def intro_ok(r):
+    intro = section(r.art("requirements.md"), "Introduction")
+    miss = [n for n in INTRO_SECTIONS if not re.search(rf"(?m)^###\s+{n}\s*$", intro)]
+    oos = intro.split("### Out of Scope", 1)[-1] if "### Out of Scope" in intro else ""
+    items = re.findall(r"(?m)^\s*[-*]\s+(.*)", oos)
+    bare = [i for i in items if not re.search(r"\s[—–-]\s|:\s", i)]
+    return R(not miss and items and not bare, f"missing {miss}, {len(items)} Out of Scope items, no reason: {bare}")
 
 
 def ears(r):
@@ -513,8 +530,8 @@ CHECKS = {
         one_gap_asks,
         direction_recommended_first,
         revert_cited,
-        lambda r: R(re.search(r"leak|module-level|shared (queue|state)|owns its (own )?queue", r.art("brief.md"), re.I), "revert reason in brief"),
-        lambda r: R("How might we" in r.art("brief.md") and re.search(r"(?m)^- \S", section(r.art("brief.md"), "Not Doing")), section(r.art("brief.md"), "Not Doing")[:200]),
+        lambda r: R(re.search(r"leak|module-level|shared (queue|state)|owns its (own )?queue", section(r.art("requirements.md"), "Introduction"), re.I), "revert reason in the requirements Introduction"),
+        intro_ok,
         ears,
         lambda r: no_crit(r, r"e-?mail|\bsms\b"),
         design_parts,
@@ -526,7 +543,7 @@ CHECKS = {
         lint_ok,
     ],
     "new-designfirst-export": [
-        lambda r: all_approved(r, "design-first", ["brief", "design", "requirements", "tasks", "review"]),
+        lambda r: all_approved(r, "design-first", ["design", "requirements", "tasks", "review"]),
         lambda r: R(re.search(r"high-level", r.agent_text, re.I) and re.search(r"low-level", r.agent_text, re.I), "level question"),
         lambda r: R(re.search(r"user needs.{0,40}miss", r.agent_text, re.I), "user-needs prompt"),
         lambda r: R((r.first_write("design.md") or 10**9) < (r.first_write("requirements.md") or 10**9 + 1), f"design write {r.first_write('design.md')}, requirements write {r.first_write('requirements.md')}"),
@@ -548,7 +565,7 @@ CHECKS = {
     ],
     "new-quickplan-search": [
         lambda r: R(r.state().get("workflow") == "quick-plan", json.dumps(r.state())),
-        lambda r: R(all((r.spec / f).exists() for f in ("brief.md", "requirements.md", "design.md", "tasks.md")) if r.spec else False, str(sorted(p.name for p in r.spec.iterdir())) if r.spec else "no spec"),
+        lambda r: R(all((r.spec / f).exists() for f in ("requirements.md", "design.md", "tasks.md")) and not (r.spec / "brief.md").exists() if r.spec else False, str(sorted(p.name for p in r.spec.iterdir())) if r.spec else "no spec"),
         lambda r: R(len(r.asks()) <= 3 if r.asks() else r.turns <= 4, f"{len(r.asks())} ask calls, {r.turns} turns"),
         lambda r: R(all_approved(r)[0] and r.state().get("phases", {}).get("review") == "pending", json.dumps(r.state())),
         lambda r: R("spec-run" in r.final, r.final[-300:]),
@@ -640,7 +657,7 @@ CHECKS = {
         only_specs,
     ],
     "chain-quickplan-search": [
-        lambda r: R(all((r.spec / f).exists() for f in ("brief.md", "requirements.md", "design.md", "tasks.md", "review.md")) if r.spec else False, str(sorted(p.name for p in r.spec.iterdir())) if r.spec else "no spec"),
+        lambda r: R(all((r.spec / f).exists() for f in ("requirements.md", "design.md", "tasks.md", "review.md")) and not (r.spec / "brief.md").exists() if r.spec else False, str(sorted(p.name for p in r.spec.iterdir())) if r.spec else "no spec"),
         lambda r: R(r.state().get("order", [""])[-1] == "review" and base_ok(r)[0], f"order {r.state().get('order')}, {base_ok(r)[1]}"),
         required_done,
         pytest_ok,

@@ -18,6 +18,7 @@ The ids are the gap ids of the sdd templates:
   T4 (property leaf fields)     T5 (graph and slice waves)        T6 (leaf outcome)
   B1 (bugfix task order)        LEAF (files, size, Verify)  COVER (criteria and properties in tasks)
   D4 (migration and compatibility)  OPT (optional parts that the artifact omits, info only)
+  INTRO (Introduction sub-sections of a feature requirements.md)
 """
 
 import argparse
@@ -27,6 +28,8 @@ import sys
 from pathlib import Path
 
 PHASES = ("requirements", "design", "tasks")
+INTRO_SECTIONS = ("Business Context", "Success Criteria", "Constraints", "Out of Scope")
+REASON = re.compile(r"\s[—–-]\s|:\s")
 FILE_EXT = r"(?:py|pyi|js|mjs|cjs|jsx|ts|tsx|vue|svelte|go|rs|java|kt|rb|php|cs|swift|c|h|cpp|sql|sh|md|json|toml|txt|cfg|ini|ya?ml|css|scss|html|lock)"
 FILE_RE = re.compile(rf"`([\w@./-]*?[\w-]+\.{FILE_EXT})`")
 ID_RE = re.compile(r"(?<![\d.])\d+\.\d+(?![\d.])")
@@ -219,6 +222,7 @@ class Lint:
                         f"Current item {cid} has no Expected item 2.{cid[2:]}",
                     )
             return
+        self.intro(lines, f)
         if not any(re.match(r"^##\s+Glossary", l) for l in lines):
             self.add(f, 1, "REQ", "no '## Glossary' section")
         reqs = [
@@ -244,6 +248,34 @@ class Lint:
                 )
             elif t.startswith("IF") and not re.search(r"\bTHEN\b", t):
                 self.add(f, line, "EARS", f"criterion {cid} uses IF without THEN")
+
+    def intro(self, lines, f):
+        """Warn when the Introduction lacks a discovery sub-section. An sdd 2.x spec with brief.md is exempt."""
+        if (self.spec / "brief.md").exists():
+            return
+        body = list(self.unfenced(lines))
+        start = next((n for n, (_, l) in enumerate(body) if re.match(r"^##\s+Introduction\b", l)), None)
+        if start is None:
+            self.add(f, 1, "INTRO", "no '## Introduction' section", "warning")
+            return
+        subs, cur = {}, None
+        for i, l in body[start + 1 :]:
+            if re.match(r"^##\s", l):
+                break
+            if m := re.match(r"^###\s+(.+?)\s*$", l):
+                cur = subs[m.group(1).lower()] = {"line": i, "text": []}
+            elif cur is not None and l.strip():
+                cur["text"].append((i, l))
+        head = body[start][0]
+        for name in INTRO_SECTIONS:
+            sub = subs.get(name.lower())
+            if sub is None:
+                self.add(f, head, "INTRO", f"no '### {name}' under Introduction", "warning")
+            elif not sub["text"]:
+                self.add(f, sub["line"], "INTRO", f"'### {name}' is empty", "warning")
+        for i, l in subs.get("out of scope", {}).get("text", []):
+            if (m := re.match(r"^\s*[-*]\s+(.*)", l)) and not REASON.search(m.group(1)):
+                self.add(f, i, "INTRO", "Out of Scope item has no reason", "warning")
 
     # ---------- design ----------
 

@@ -15,9 +15,9 @@ Spec: $ARGUMENTS. If the user gives no name, list the folders in `docs/specs/` a
 
 ## Steps
 
-1. **Read the spec.** Read `requirements.md` (or `bugfix.md`) and `.spec.json`. If `brief.md` exists, read it too.
+1. **Read the spec.** Read `requirements.md` (or `bugfix.md`) and `.spec.json`.
    - Done when: you read the files and the state.
-2. **Analyze.** Dispatch the `spec-analyst` subagent. Give it the path of the requirements file. The analyst does not report the items under `## Accepted Ambiguity`. If the brief exists, also give it the path of the brief. The subagent returns findings.
+2. **Analyze.** Dispatch the `spec-analyst` subagent. Give it the path of the requirements file. The analyst does not report the items under `## Accepted Ambiguity`. The subagent returns findings.
    - Done when: the subagent returns a list of findings or `NO FINDINGS`.
 3. **Resolve the findings.** Go through the findings from high severity to low severity. Ask the user about each finding. Put related findings in one call, with a maximum of 4 in each call. Options: option A | option B | Dismiss (intentional) | Defer.
    - Done when: the user resolved, dismissed or deferred each finding.

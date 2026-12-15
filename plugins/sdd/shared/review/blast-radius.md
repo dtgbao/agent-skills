@@ -31,7 +31,7 @@ A list of callers is not the task, because grep gives that list. The task is to 
    - Run `git log -L <start>,<end>:<file>` or `git blame <base> -- <file>` for the lines of the rule. Read the commit that added the rule. If `gh` works, read its PR.
    - Cite what the authors wrote. Mark each claim of your own as INFERENCE. Write SILENT if the record gives no reason.
    - If the change breaks a recorded reason, that is a finding. The RULE line cites the sha.
-   - If the brief has Record lines, check that the change obeys each one.
+   - If the Constraints of the requirements Introduction cite a sha or a PR, check that the change obeys each one.
    - Done when: each edited or removed rule has a record line: cited, INFERENCE or SILENT.
 5. **Run the existing tests.** Run the test files of each touched module and of each caller from step 3. A test that fails is a finding.
    - Done when: you have the command and the pass and fail counts.

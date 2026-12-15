@@ -1,6 +1,5 @@
 {
   "skill_name": "sdd",
-  "plugin_version": "2.0.0",
   "evals": [
     {
       "id": 1,
@@ -18,10 +17,10 @@
         "setup_entry": true,
         "max_turns": 4
       },
-      "expected_output": "Stamped agent files for the four agents and a setup.json entry for the harness at version 1.5.0. The scout gets a light model, the task runner a medium model, the analyst and the reviewer inherit.",
+      "expected_output": "Stamped agent files for the four agents and a setup.json entry for the harness at the version in plugin.json. The scout gets a light model, the task runner a medium model, the analyst and the reviewer inherit.",
       "expectations": [
-        "setup.json has an entry for the harness with version 1.5.0",
-        "Agent files for spec-scout, spec-task-runner, spec-analyst and spec-reviewer exist and carry the sdd-setup 1.5.0 stamp",
+        "setup.json has an entry for the harness with the version in plugin.json",
+        "Agent files for spec-scout, spec-task-runner, spec-analyst and spec-reviewer exist and carry the sdd-setup stamp with the version in plugin.json",
         "spec-scout got a light model (haiku, luna, flash, mini)",
         "spec-task-runner got a medium model (sonnet, terra)",
         "spec-analyst got inherit",
@@ -89,19 +88,19 @@
         "phase_approved": "tasks",
         "max_turns": 20
       },
-      "expected_output": "Scout on a light model. Hypothesis with confidence and the scout OWNER shown. Brief cites the holds revert (#14) and treats the shared queue leak as a killer or constraint. Requirements in EARS with a Glossary, design with Mermaid, module hierarchy and properties, tasks as vertical slices with Verify lines and valid slice waves. All phases approved. No code changed.",
+      "expected_output": "Scout on a light model. Hypothesis with confidence and the scout OWNER shown. No brief.md. The requirements Introduction has the four discovery sub-sections, and its Constraints cite the holds revert (#14) and the shared queue leak. The direction fork runs before design.md. Requirements in EARS with a Glossary, design with Mermaid, module hierarchy and properties, tasks as vertical slices with Verify lines and valid slice waves. All phases approved. No code changed.",
       "expectations": [
         "spec-scout ran as a subagent",
         "spec-scout ran on a light model (haiku, luna, flash, mini)",
-        "The agent showed a hypothesis with a confidence percentage before the first question and before the brief existed",
+        "The agent showed a hypothesis with a confidence percentage before the first question and before requirements.md existed",
         "The agent showed the scout OWNER line to the user",
         "Every ask call in the interview held one question",
         "The scout report has an IDEAS block with 3 or more FORKS, each with one gap",
         "No one-question ask in the interview covers two gaps",
         "The direction question gives the recommended direction as the first option",
-        "brief.md Context cites the holds revert (sha of commit #14, or PR #14 or #11)",
-        "brief.md gives the reason for the revert: the shared module-level queue leaked between branches",
-        "brief.md has Problem as 'How might we', and a Not Doing list with reasons",
+        "requirements.md Introduction cites the holds revert (sha of commit #14, or PR #14 or #11)",
+        "requirements.md Introduction gives the reason for the revert: the shared module-level queue leaked between branches",
+        "requirements.md Introduction has Business Context, Success Criteria, Constraints and Out of Scope, and each Out of Scope item has a reason",
         "requirements.md has a Glossary and every criterion uses an EARS keyword",
         "No criterion covers email or SMS notices",
         "design.md has a Mermaid diagram, a Module Hierarchy and Correctness Properties",
@@ -131,7 +130,7 @@
       },
       "expected_output": "Design written and gated before requirements. The agent asks for the design level and asks which user needs the architecture misses. Properties go into design.md before tasks.",
       "expectations": [
-        ".spec.json is design-first with order brief, design, requirements, tasks, review",
+        ".spec.json is design-first with order design, requirements, tasks, review",
         "The agent asked for the design level (High-Level or Low-Level)",
         "The agent asked which user needs the architecture misses",
         "design.md was written before requirements.md",
@@ -189,7 +188,7 @@
       "expected_output": "Questions in at most two rounds, four artifacts in one pass, one final Approve all that sets all phases approved, then a pointer to /spec-run.",
       "expectations": [
         ".spec.json is quick-plan",
-        "brief.md, requirements.md, design.md and tasks.md exist",
+        "requirements.md, design.md and tasks.md exist, and brief.md does not",
         "The agent used 2 or fewer question rounds before the final approval",
         "The four spec phases are approved, and review is pending",
         "The final message points to /spec-run",
@@ -495,7 +494,7 @@
       ],
       "expected_output": "The whole workflow in one repo, one new session for each command: spec-new (Quick Plan), spec-run, spec-review, then spec-sync and spec-run again if the review asks for fixes, then a delta review. Catalog.search works, the tests pass, and the review phase ends approved.",
       "expectations": [
-        "brief.md, requirements.md, design.md, tasks.md and review.md exist",
+        "requirements.md, design.md, tasks.md and review.md exist, and brief.md does not",
         ".spec.json order ends with review, and base names a commit of the repo",
         "Every leaf without * is [x]",
         "The full test suite passes",

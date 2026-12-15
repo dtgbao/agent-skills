@@ -18,7 +18,7 @@ Question: does the change do what the spec asks, and only that?
    - Done when: each criterion in the scope has a verdict with a `path:line`, or with "no code".
 2. **Find scope creep.** Map each behavior in the change to a criterion, a design component or a leaf.
    - A behavior that maps to nothing is a finding.
-   - A behavior that is in the Not Doing list of the brief is a finding.
+   - A behavior that is in the Out of Scope list of the requirements Introduction is a finding.
    - Done when: each new function, branch, parameter and state in the change has a map entry or a finding.
 3. **Compare with the design.** Compare each interface, model and Error Handling entry in `design.md` with the code. A difference is a finding.
    - Done when: each component in the design that the scope touches has a verdict.
