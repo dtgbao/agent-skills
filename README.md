@@ -42,7 +42,7 @@ Then install any bundled plugin:
 
 ## Install plugins with GitHub Copilot
 
-Add the GitHub repository as a Copilot plugin marketplace:
+Copilot reads `.claude-plugin/marketplace.json`. Add the GitHub repository as a plugin marketplace:
 
 ```bash
 copilot plugin marketplace add dtgbao/agent-skills
@@ -58,7 +58,7 @@ copilot plugin install sdd@bao-plugins
 
 ## Use plugins with Cursor
 
-Cursor supports the root Agent Plugins manifests in this repository without conversion. To use the
+Cursor supports the manifests in this repository without conversion. To use the
 collection as a Cursor team marketplace, open **Dashboard → Plugins**, add a marketplace, choose
 **Import from Repo**, and enter `https://github.com/dtgbao/agent-skills`.
 
@@ -67,16 +67,20 @@ To publish a plugin in Cursor's public marketplace, submit this repository for r
 
 ## Install plugins with Devin
 
-Devin plugin support is currently a closed beta. After access is enabled, install the repository's
-meta-plugin to install all bundled plugins:
+Devin plugin support is currently a closed beta. After access is enabled, install each plugin from
+its repository subdirectory:
 
 ```bash
-devin plugins install dtgbao/agent-skills
+devin plugins install dtgbao/agent-skills#plugins/fullstack-dev
 ```
 
-For managed distribution, add `"dtgbao/agent-skills"` to `requiredPlugins` under
-**Settings → Resources → Plugins**. The root Devin meta-plugin pulls in each plugin from its
-repository subdirectory.
+```bash
+devin plugins install dtgbao/agent-skills#plugins/llm-wiki
+```
+
+```bash
+devin plugins install dtgbao/agent-skills#plugins/sdd
+```
 
 ## Repository layout
 
@@ -84,13 +88,6 @@ repository subdirectory.
 .
 ├── .claude-plugin/
 │   └── marketplace.json # Claude Code marketplace metadata
-├── .cursor-plugin/
-│   └── marketplace.json # Cursor marketplace metadata
-├── .devin-plugin/
-│   └── plugin.json      # Devin marketplace meta-plugin
-├── .github/
-│   └── plugin/
-│       └── marketplace.json # GitHub Copilot marketplace metadata
 ├── .agents/
 │   └── plugins/         # Local plugin marketplace metadata
 ├── plugins/
